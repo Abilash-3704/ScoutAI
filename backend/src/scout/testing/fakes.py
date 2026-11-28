@@ -29,9 +29,13 @@ class FakeLlmClient:
     def __init__(self) -> None:
         self.responses: list[dict[str, Any]] = []
         self.prompts: list[str] = []
+        self.models: list[str | None] = []
 
-    async def complete_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+    async def complete_json(
+        self, prompt: str, schema: dict[str, Any], model: str | None = None
+    ) -> dict[str, Any]:
         self.prompts.append(prompt)
+        self.models.append(model)
         return self.responses.pop(0) if self.responses else {}
 
 

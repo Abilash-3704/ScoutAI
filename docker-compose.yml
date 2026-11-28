@@ -33,6 +33,8 @@ services:
       SCOUT_REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
+    volumes:
+      - ./prompts:/app/prompts:ro
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,3 +17,10 @@ class Settings(BaseSettings):
     remember_me_days: int = 30
     # Server-side lifetime of a non-remembered session (its cookie ends with the browser).
     session_hours: int = 12
+    # Versioned prompt files. Defaults to the repo's `prompts/` (or /app/prompts in the image).
+    prompts_dir: Path = next(
+        (p for p in (Path(__file__).resolve().parents[3] / "prompts", Path("/app/prompts")) if p.is_dir()),
+        Path("prompts"),
+    )
+    # LLM model per pipeline stage (SCOUT_LLM_MODEL_<STAGE>).
+    llm_model_icp_parse: str = "claude-haiku-5-5"

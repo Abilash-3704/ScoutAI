@@ -14,7 +14,9 @@ class Fetcher(Protocol):
 
 
 class LlmClient(Protocol):
-    async def complete_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]: ...
+    async def complete_json(
+        self, prompt: str, schema: dict[str, Any], model: str | None = None
+    ) -> dict[str, Any]: ...
 
 
 class CrmConnector(Protocol):
