@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
+import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 
 type User ={ id: number; email: string };
@@ -93,6 +94,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
       </p>
       <p>API: {status}</p>
       <Profile />
+      <Icps />
     </main>
   );
 }

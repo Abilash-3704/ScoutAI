@@ -101,6 +101,17 @@ test("logging out returns to the login page", async () => {
   await waitFor(() => expect(calls.some((c) => c.url === "/api/v1/auth/logout")).toBe(true));
 });
 
+test("the home page includes the ICP section", async () => {
+  stubApi({
+    "GET /api/v1/auth/session": () => ({ status: 200, body: { id: 1, email: "a@b.co" } }),
+    "GET /api/v1/health": health,
+    "GET /api/v1/profile": () => ({ status: 200, body: {} }),
+    "GET /api/v1/icps": () => ({ status: 200, body: [] }),
+  });
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
+});
+
 test("a session that expires mid-use sends the user back to login", async () => {
   stubApi({
     "GET /api/v1/auth/session": () => ({ status: 200, body: { id: 1, email: "a@b.co" } }),
