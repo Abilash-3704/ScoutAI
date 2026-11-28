@@ -1,0 +1,54 @@
+"""Deterministic fakes for the external ports. Tests program them by setting
+the public attributes."""
+
+from datetime import UTC, datetime
+from typing import Any
+
+
+class FakeSearchProvider:
+    def __init__(self) -> None:
+        self.results: dict[str, list[dict[str, Any]]] = {}
+        self.queries: list[str] = []
+
+    async def search(self, query: str, limit: int) -> list[dict[str, Any]]:
+        self.queries.append(query)
+        return self.results.get(query, [])[:limit]
+
+
+class FakeFetcher:
+    def __init__(self) -> None:
+        self.pages: dict[str, str] = {}
+
+    async def fetch(self, url: str) -> str:
+        if url not in self.pages:
+            raise LookupError(f"no fake page for {url}")
+        return self.pages[url]
+
+
+class FakeLlmClient:
+    def __init__(self) -> None:
+        self.responses: list[dict[str, Any]] = []
+        self.prompts: list[str] = []
+
+    async def complete_json(self, prompt: str, schema: dict[str, Any]) -> dict[str, Any]:
+        self.prompts.append(prompt)
+        return self.responses.pop(0) if self.responses else {}
+
+
+class FakeCrmConnector:
+    def __init__(self) -> None:
+        self.companies: dict[str, str] = {}
+
+    async def find_or_create_company(self, domain: str) -> str:
+        return self.companies.setdefault(domain, f"crm-{len(self.companies) + 1}")
+
+
+class FixedClock:
+    def __init__(self, now: datetime | None = None) -> None:
+        self._now = now or datetime(2026, 1, 1, tzinfo=UTC)
+
+    def now(self) -> datetime:
+        return self._now
+
+    def set(self, now: datetime) -> None:
+        self._now = now

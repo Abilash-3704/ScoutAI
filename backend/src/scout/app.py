@@ -1,0 +1,69 @@
+import asyncio
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from redis.asyncio import Redis
+from pydantic import BaseModel, Field
+from sqlalchemy import select, text
+
+from scout.config import Settings
+from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
+from scout.deps import Dependencies
+from scout.jobs import ArqJobQueue, InlineJobQueue
+
+
+class HeartbeatIn(BaseModel):
+    note: str = Field(max_length=200)
+
+
+def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if settings.run_migrations:
+            await asyncio.to_thread(run_migrations, settings.database_url)
+        engine = make_engine(settings.database_url)
+        db = make_sessionmaker(engine)
+        redis = Redis.from_url(settings.redis_url)
+        app.state.db = db
+        app.state.redis = redis
+        app.state.deps = deps
+        if isinstance(deps.queue, InlineJobQueue):
+            deps.queue.ctx = {"db": db}
+        yield
+        if isinstance(deps.queue, ArqJobQueue):
+            await deps.queue.close()
+        await redis.aclose()
+        await engine.dispose()
+
+    app = FastAPI(title="Scout", lifespan=lifespan)
+
+    @app.get("/api/v1/health")
+    async def health(request: Request):
+        result = {"status": "ok", "database": "ok", "redis": "ok"}
+        try:
+            async with request.app.state.db() as session:
+                await session.execute(text("select 1"))
+        except Exception:
+            result["database"] = "down"
+        try:
+            await request.app.state.redis.ping()
+        except Exception:
+            result["redis"] = "down"
+        if "down" in (result["database"], result["redis"]):
+            result["status"] = "degraded"
+        return result
+
+    @app.post("/api/v1/diagnostics/heartbeats", status_code=202)
+    async def enqueue_heartbeat(body: HeartbeatIn, request: Request):
+        await request.app.state.deps.queue.enqueue("record_heartbeat", body.note)
+        return {"queued": True}
+
+    @app.get("/api/v1/diagnostics/heartbeats")
+    async def list_heartbeats(request: Request):
+        async with request.app.state.db() as session:
+            rows = await session.scalars(
+                select(Heartbeat).order_by(Heartbeat.id.desc()).limit(20)
+            )
+            return [{"id": r.id, "note": r.note, "created_at": r.created_at} for r in rows]
+
+    return app

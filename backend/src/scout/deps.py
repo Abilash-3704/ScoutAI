@@ -1,0 +1,16 @@
+from dataclasses import dataclass
+
+from scout.jobs import JobQueue
+from scout.ports import Clock, CrmConnector, Fetcher, LlmClient, SearchProvider
+
+
+@dataclass
+class Dependencies:
+    """Everything the app reaches outside itself for. Tests inject fakes."""
+
+    search: SearchProvider
+    fetcher: Fetcher
+    llm: LlmClient
+    crm: CrmConnector
+    clock: Clock
+    queue: JobQueue
