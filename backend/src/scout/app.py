@@ -29,7 +29,6 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
         redis = Redis.from_url(settings.redis_url)
         app.state.db = db
         app.state.settings = settings
-        app.state.settings = settings
         app.state.redis = redis
         app.state.deps = deps
         if isinstance(deps.queue, InlineJobQueue):

@@ -1,4 +1,4 @@
-"""Accounts and server-side sessions. Routes live in `router`; protected endpoints depend on
+"""User sign-up, login and server-side sessions. Routes live in `router`; protected endpoints depend on
 `current_user`, which returns 401 when there is no valid session."""
 
 import hashlib

@@ -31,6 +31,7 @@ services:
     environment: &backend-env
       SCOUT_DATABASE_URL: postgresql+psycopg://scout:scout@postgres:5432/scout
       SCOUT_REDIS_URL: redis://redis:6379/0
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "8000:8000"
     volumes:

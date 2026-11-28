@@ -7,6 +7,7 @@ from scout.app import create_app
 from scout.config import Settings
 from scout.deps import Dependencies
 from scout.jobs import ArqJobQueue
+from scout.llm import build_llm
 
 
 class _NotConfigured:
@@ -30,7 +31,7 @@ app = create_app(
     Dependencies(
         search=_NotConfigured("SearchProvider"),
         fetcher=_NotConfigured("Fetcher"),
-        llm=_NotConfigured("LlmClient"),
+        llm=build_llm(settings.anthropic_api_key),
         crm=_NotConfigured("CrmConnector"),
         clock=_SystemClock(),
         queue=ArqJobQueue(settings.redis_url),

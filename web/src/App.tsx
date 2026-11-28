@@ -57,7 +57,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
       </form>
       <p>
         <button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
-          {mode === "login" ? "Create an account" : "I already have an account"}
+          {mode === "login" ? "Sign up instead" : "Back to login"}
         </button>
       </p>
     </main>

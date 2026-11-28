@@ -73,7 +73,7 @@ test("a wrong password shows an error and stays on the login page", async () => 
   expect(await screen.findByText("Invalid email or password")).toBeTruthy();
 });
 
-test("a visitor can switch to sign up and create an account", async () => {
+test("a visitor can switch to sign up and join", async () => {
   const calls = stubApi({
     "GET /api/v1/auth/session": () => ({ status: 401 }),
     "POST /api/v1/auth/signup": () => ({ status: 201, body: { id: 2, email: "n@b.co" } }),
@@ -81,7 +81,7 @@ test("a visitor can switch to sign up and create an account", async () => {
   });
   render(<App />);
   await screen.findByRole("heading", { name: "Log in" });
-  fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sign up instead" }));
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "n@b.co" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter2hunter2" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.auth import current_user
 from scout.db import Base, User
+from scout.llm import LlmError, LlmNotConfigured
 from scout.prompts import load_prompt
 
 PROMPT_NAME = "icp_parse"
@@ -116,9 +117,14 @@ async def create_icp(body: IcpIn, request: Request, user: User = Depends(current
     settings = app.state.settings
     prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
     model = settings.llm_model_icp_parse
-    raw = await app.state.deps.llm.complete_json(
-        prompt.render(description=body.description), Filters.model_json_schema(), model=model
-    )
+    try:
+        raw = await app.state.deps.llm.complete_json(
+            prompt.render(description=body.description), Filters.model_json_schema(), model=model
+        )
+    except LlmNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except LlmError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
     try:
         filters = Filters.model_validate(raw)
     except ValidationError:

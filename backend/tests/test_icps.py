@@ -137,5 +137,49 @@ async def test_an_unusable_model_answer_is_a_clear_error_and_saves_nothing(clien
     assert (await client.get("/api/v1/icps")).json() == []
 
 
+async def _client_with_llm(fakes, llm):
+    fakes.llm = llm
+    app = create_app(Settings(), fakes)
+    manager = LifespanManager(app)
+    await manager.__aenter__()
+    transport = httpx.ASGITransport(app=app)
+    c = httpx.AsyncClient(transport=transport, base_url="http://test")
+    return manager, c
+
+
+async def test_missing_api_key_gives_an_actionable_error_and_saves_nothing(fakes):
+    from scout.llm import UnconfiguredLlm
+
+    manager, c = await _client_with_llm(fakes, UnconfiguredLlm())
+    try:
+        await signup(c)
+        response = await c.post(
+            "/api/v1/icps", json={"name": "x", "description": "fintechs in Germany"}
+        )
+        assert response.status_code == 503
+        assert "ANTHROPIC_API_KEY" in response.json()["detail"]
+        assert (await c.get("/api/v1/icps")).json() == []
+    finally:
+        await c.aclose()
+        await manager.__aexit__(None, None, None)
+
+
+async def test_a_failing_llm_call_is_a_clear_error_not_a_crash(fakes):
+    from scout.llm import LlmError
+
+    class Broken:
+        async def complete_json(self, prompt, schema, model=None):
+            raise LlmError("The language model is unavailable; try again")
+
+    manager, c = await _client_with_llm(fakes, Broken())
+    try:
+        await signup(c)
+        response = await c.post("/api/v1/icps", json={"name": "x", "description": "y"})
+        assert response.status_code == 502
+    finally:
+        await c.aclose()
+        await manager.__aexit__(None, None, None)
+
+
 async def test_icps_require_login(client):
     assert (await client.get("/api/v1/icps")).status_code == 401
