@@ -1,15 +1,15 @@
 """icps
 
-Revision ID: 0003_icps
-Revises: 0002
+Revision ID: 0004_icps
+Revises: 0003_seller_profile
 """
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0003_icps"
-down_revision = "0002"
+revision = "0004_icps"
+down_revision = "0003_seller_profile"
 branch_labels = None
 depends_on = None
 

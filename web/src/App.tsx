@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
-type User = { id: number; email: string };
+import { Profile } from "./Profile";
+
+type User ={ id: number; email: string };
 
 const shell = { fontFamily: "system-ui", padding: "2rem" } as const;
 
@@ -90,6 +92,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         {user.email} <button onClick={logout}>Log out</button>
       </p>
       <p>API: {status}</p>
+      <Profile />
     </main>
   );
 }

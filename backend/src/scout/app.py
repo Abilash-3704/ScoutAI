@@ -12,6 +12,7 @@ from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
 from scout.deps import Dependencies
 from scout.jobs import ArqJobQueue, InlineJobQueue
+from scout.profile import router as profile_router
 
 
 class HeartbeatIn(BaseModel):
@@ -42,6 +43,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app = FastAPI(title="Scout", lifespan=lifespan)
     app.include_router(auth_router)
     app.include_router(icps_router)
+    app.include_router(profile_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
