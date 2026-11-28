@@ -6,6 +6,8 @@ from redis.asyncio import Redis
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 
+from scout.auth import router as auth_router
+from scout.auth import router as auth_router
 from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
 from scout.deps import Dependencies
@@ -25,6 +27,8 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
         db = make_sessionmaker(engine)
         redis = Redis.from_url(settings.redis_url)
         app.state.db = db
+        app.state.settings = settings
+        app.state.settings = settings
         app.state.redis = redis
         app.state.deps = deps
         if isinstance(deps.queue, InlineJobQueue):
@@ -36,6 +40,8 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
         await engine.dispose()
 
     app = FastAPI(title="Scout", lifespan=lifespan)
+    app.include_router(auth_router)
+    app.include_router(auth_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
