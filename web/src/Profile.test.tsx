@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Profile } from "./Profile";
+import { renderWithToasts } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -27,23 +28,23 @@ function stubProfileApi(stored: Record<string, string>) {
 
 test("saved profile values are loaded into the form", async () => {
   stubProfileApi({ ...empty, what_you_sell: "Payroll software" });
-  render(<Profile />);
+  renderWithToasts(<Profile />);
   const field = (await screen.findByLabelText("What you sell")) as HTMLTextAreaElement;
   await vi.waitFor(() => expect(field.value).toBe("Payroll software"));
 });
 
 test("editing and saving sends the values, and they reload on next visit", async () => {
   const puts = stubProfileApi(empty);
-  const first = render(<Profile />);
+  const first = renderWithToasts(<Profile />);
   fireEvent.change(await screen.findByLabelText("Proof points"), {
     target: { value: "Used by 200 teams" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
-  expect(await screen.findByText("Saved")).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toContain("Profile saved");
   expect(puts).toEqual([{ ...empty, proof_points: "Used by 200 teams" }]);
 
   first.unmount();
-  render(<Profile />);
+  renderWithToasts(<Profile />);
   const field = (await screen.findByLabelText("Proof points")) as HTMLTextAreaElement;
   await vi.waitFor(() => expect(field.value).toBe("Used by 200 teams"));
 });

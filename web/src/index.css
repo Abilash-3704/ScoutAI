@@ -26,3 +26,35 @@
     letter-spacing: var(--tracking-tight-head);
   }
 }
+
+@layer components {
+  .toast {
+    animation: toast-in 180ms ease-out;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+/* The app has no theme switch yet, so the toast follows the OS dark setting on its own. */
+@media (prefers-color-scheme: dark) {
+  .toast {
+    background-color: #2a2927;
+    border-color: #4a4844;
+    color: #f4f1ec;
+  }
+}

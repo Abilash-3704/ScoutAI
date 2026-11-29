@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 
+import { useToast } from "./Toast";
 import { Button, Field, PageHeader, Textarea } from "./ui";
 
 type ProfileValues = {
@@ -20,27 +21,27 @@ const blank: ProfileValues = { what_you_sell: "", who_it_helps: "", key_benefits
 
 export function Profile() {
   const [values, setValues] = useState<ProfileValues>(blank);
-  const [status, setStatus] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     fetch("/api/v1/profile")
       .then((r) => (r.ok ? (r.json() as Promise<ProfileValues>) : null))
       .then((body) => body && setValues(body))
-      .catch(() => setStatus("Could not load your profile"));
-  }, []);
+      .catch(() => toast.error("Could not load your profile"));
+  }, [toast]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    setStatus(null);
     try {
       const r = await fetch("/api/v1/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(values),
       });
-      setStatus(r.ok ? "Saved" : "Could not save your profile");
+      if (r.ok) toast.success("Profile saved");
+      else toast.error("Could not save your profile");
     } catch {
-      setStatus("Could not save your profile");
+      toast.error("Could not save your profile");
     }
   }
 
@@ -59,11 +60,6 @@ export function Profile() {
         ))}
         <div className="flex items-center gap-4">
           <Button type="submit">Save profile</Button>
-          {status && (
-            <p role="status" className="text-sm text-ink-soft">
-              {status}
-            </p>
-          )}
         </div>
       </form>
     </section>

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Textarea } from "./ui";
+import { useToast } from "./Toast";
+import { Badge, Button, Card, Field, Input, PageHeader, Textarea } from "./ui";
 
 type Match = {
   id: number;
@@ -62,7 +63,7 @@ export function Searches() {
   const [icps, setIcps] = useState<IcpOption[]>([]);
   const [search, setSearch] = useState<SearchState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const source = useRef<EventSource | null>(null);
   const searchId = search?.id;
@@ -112,7 +113,6 @@ export function Searches() {
 
   async function start(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setBusy(true);
     try {
       const payload: Record<string, unknown> = { count: Number(count) };
@@ -125,20 +125,34 @@ export function Searches() {
       });
       const body = await r.json().catch(() => null);
       if (!r.ok) {
-        setError(typeof body?.detail === "string" ? body.detail : "Could not start the search; check your input");
+        toast.error(typeof body?.detail === "string" ? body.detail : "Could not start the search; check your input");
         return;
       }
       setControls(DEFAULT_CONTROLS);
       setSearch(body as SearchState);
       if ((body as SearchState).status === "running") follow((body as SearchState).id);
     } catch {
-      setError("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again");
     } finally {
       setBusy(false);
     }
   }
 
-  const failed = search?.matches.filter((m) => m.status === "failed").length ?? 0;
+  // Announce the outcome once, when a search finishes.
+  const outcome = useRef<SearchState | null>(null);
+  outcome.current = search;
+  const searchStatus = search?.status;
+  useEffect(() => {
+    const s = outcome.current;
+    if (!s || s.id !== searchId) return;
+    if (searchStatus === "failed") toast.error(s.error ?? "The search failed; try again");
+    if (searchStatus === "completed") {
+      const failed = s.matches.filter((m) => m.status === "failed").length;
+      toast.success(`Done: ${s.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`);
+      if (s.error) toast.info(s.error);
+    }
+  }, [searchId, searchStatus, toast]);
+
   const canStart = !busy && (query.trim() !== "" || icpId !== "");
 
   return (
@@ -185,18 +199,11 @@ export function Searches() {
           </Button>
         </div>
       </form>
-      {error && <Alert>{error}</Alert>}
       {search && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-ink-soft">
-            {search.status === "running" && "Searching and researching..."}
-            {search.status === "completed" &&
-              `Done: ${search.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`}
-          </p>
-          {search.status === "completed" && search.error && (
-            <p className="text-sm text-ink-soft">{search.error}</p>
+          {search.status === "running" && (
+            <p className="text-sm text-ink-soft">Searching and researching...</p>
           )}
-          {search.status === "failed" && <Alert>{search.error ?? "The search failed; try again"}</Alert>}
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Sort by">
               <select

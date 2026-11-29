@@ -51,7 +51,8 @@ test("logging in with remember me sends the flag and shows the app", async () =>
   fireEvent.click(screen.getByLabelText("Remember me"));
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
 
-  expect(await screen.findByText("API: ok")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Log out" })).toBeTruthy();
+  expect(screen.queryByText(/API:/)).toBeNull();
   const login = calls.find((c) => c.url === "/api/v1/auth/login")!;
   expect(JSON.parse(login.init!.body as string)).toEqual({
     email: "a@b.co",
@@ -70,7 +71,22 @@ test("a wrong password shows an error and stays on the login page", async () => 
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrongwrong" } });
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-  expect(await screen.findByText("Invalid email or password")).toBeTruthy();
+  const toast = await screen.findByRole("alert");
+  expect(toast.textContent).toContain("Invalid email or password");
+});
+
+test("an unreachable API shows an error toast and no health text", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/v1/auth/session") return { ok: true, status: 200, json: async () => ({ id: 1, email: "a@b.co" }) };
+      if (url === "/api/v1/profile") return { ok: true, status: 200, json: async () => ({}) };
+      throw new Error("network down");
+    }),
+  );
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Could not reach the API");
+  expect(screen.queryByText(/API: /)).toBeNull();
 });
 
 test("a visitor can switch to sign up and join", async () => {
@@ -85,7 +101,7 @@ test("a visitor can switch to sign up and join", async () => {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "n@b.co" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "hunter2hunter2" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-  expect(await screen.findByText("API: ok")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Log out" })).toBeTruthy();
   expect(calls.some((c) => c.url === "/api/v1/auth/signup")).toBe(true);
 });
 
