@@ -134,3 +134,29 @@ test("sort and filter controls ask the server and show the matches it returns", 
   const last = requests.filter((r) => r.url.startsWith("/api/v1/searches/9?")).pop()!;
   expect(last.url).toBe("/api/v1/searches/9?sort=timing&signal_type=hiring&location=Germany");
 });
+
+test("the results page shows the filters Scout parsed from a plain-English query", async () => {
+  stubApi("completed", [match({ status: "done", name: "Acme" })]);
+  const fetchMock = vi.mocked(fetch);
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: any, init?: any) => {
+    if (String(url).startsWith("/api/v1/searches/9?")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 9,
+          matches: [match({ status: "done", name: "Acme" })],
+          filters: { location: ["Bangalore"], industry: [], size: "5-50", stage: [], tech: [], signals: ["hiring"] },
+        }),
+      } as Response;
+    }
+    return base(url, init);
+  });
+  render(<Searches />);
+
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+  expect(await screen.findByText("Scout understood: Location: Bangalore · Size: 5-50 · Wants: hiring")).toBeTruthy();
+});

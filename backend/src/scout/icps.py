@@ -87,6 +87,18 @@ def _json(icp: Icp) -> dict:
     }
 
 
+async def parse_filters(app, description: str) -> tuple[Filters, str, str]:
+    """Plain English -> filters via the LLM. Returns (filters, prompt version, model); raises
+    LlmError / LlmNotConfigured / ValidationError, which callers turn into their own handling."""
+    settings = app.state.settings
+    prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
+    model = settings.llm_model_icp_parse
+    raw = await app.state.deps.llm.complete_json(
+        prompt.render(description=description), Filters.model_json_schema(), model=model
+    )
+    return Filters.model_validate(raw), f"{prompt.name}.v{prompt.version}", model
+
+
 router = APIRouter(prefix="/api/v1/icps")
 
 
@@ -114,19 +126,12 @@ async def get_icp(icp_id: int, request: Request, user: User = Depends(current_us
 @router.post("", status_code=201)
 async def create_icp(body: IcpIn, request: Request, user: User = Depends(current_user)):
     app = request.app
-    settings = app.state.settings
-    prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
-    model = settings.llm_model_icp_parse
     try:
-        raw = await app.state.deps.llm.complete_json(
-            prompt.render(description=body.description), Filters.model_json_schema(), model=model
-        )
+        filters, version, model = await parse_filters(app, body.description)
     except LlmNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except LlmError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
-    try:
-        filters = Filters.model_validate(raw)
     except ValidationError:
         raise HTTPException(
             status_code=502, detail="Could not understand the model's answer; try again"
@@ -139,7 +144,7 @@ async def create_icp(body: IcpIn, request: Request, user: User = Depends(current
             filters=filters.model_dump(mode="json"),
             fit_weight=DEFAULT_FIT_WEIGHT,
             timing_weight=DEFAULT_TIMING_WEIGHT,
-            prompt_version=f"{prompt.name}.v{prompt.version}",
+            prompt_version=version,
             parse_model=model,
         )
         db.add(icp)

@@ -27,7 +27,7 @@ from scout.auth import current_user
 from scout.companies import Company, normalize_domain, research_company
 from scout.db import Base, User
 from scout.feeds import discover_from_feeds
-from scout.icps import Icp
+from scout.icps import Icp, parse_filters
 from scout.llm import LlmError
 from scout.prompts import load_prompt
 from scout.scoring import score_company
@@ -52,6 +52,9 @@ class Search(Base):
     error: Mapped[str | None] = mapped_column(Text)
     planned_queries: Mapped[list] = mapped_column(JSONB, default=list)
     prompt_version: Mapped[str | None] = mapped_column(String(100))
+    # Filters parsed from the query of a plain-English Search (null with a saved ICP, or when
+    # parsing failed); see docs/adr/0002-match-scoring-formula.md.
+    filters: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -194,6 +197,7 @@ def _search_json(search: Search, matches: list[dict]) -> dict:
         "status": search.status,
         "error": search.error,
         "planned_queries": search.planned_queries,
+        "filters": search.filters,
         "created_at": search.created_at,
         "completed_at": search.completed_at,
         "matches": matches,
@@ -222,6 +226,21 @@ async def _plan(app, search: Search, filters: str) -> list[str]:
         if isinstance(item, str) and item.strip() and item.strip() not in queries:
             queries.append(item.strip())
     return queries[:MAX_PLANNED_QUERIES]
+
+
+async def _parse_query(app, search: Search) -> dict | None:
+    """Filters for a plain-English Search. A parser failure never fails the Search: it falls
+    back to no filters (neutral fit) and says so."""
+    try:
+        filters, _, _ = await parse_filters(app, search.query)
+    except Exception:
+        log.warning("search %s: query could not be parsed into filters", search.id, exc_info=True)
+        search.error = (
+            "Your query could not be understood as filters, so fit scores are neutral."
+        )
+        return None
+    search.filters = filters.model_dump(mode="json")
+    return search.filters
 
 
 async def _discover(app, queries: list[str], count: int, user_id: int) -> list[str]:
@@ -292,7 +311,9 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
                 search = await db.get(Search, match.search_id)
                 icp = await db.get(Icp, search.icp_id) if search.icp_id is not None else None
                 company = await db.get(Company, match.company_id)
-                scored = await score_company(db, company, icp, deps.clock.now(), settings)
+                scored = await score_company(
+                    db, company, icp, deps.clock.now(), settings, search.filters
+                )
                 match.apply_scored(scored)
                 await db.commit()
             await _set_match(app, match_id, "done")
@@ -325,6 +346,11 @@ async def _run_search(app, search_id: int) -> None:
             icp = await db.get(Icp, search.icp_id)
             if icp is not None:
                 filters = json.dumps(icp.filters)
+        else:
+            parsed = await _parse_query(app, search)
+            if parsed is not None:
+                filters = json.dumps(parsed)
+            await db.commit()
         try:
             queries = await _plan(app, search, filters)
             if not queries:

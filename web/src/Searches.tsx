@@ -21,8 +21,32 @@ type SearchState = {
   query: string;
   status: "running" | "completed" | "failed";
   error: string | null;
+  filters?: ParsedFilters | null;
   matches: Match[];
 };
+
+type ParsedFilters = {
+  location: string[];
+  industry: string[];
+  size: string | null;
+  stage: string[];
+  tech: string[];
+  signals: string[];
+};
+
+// "Location: Bangalore · Size: 5-50 · Wants: hiring"; empty when Scout understood nothing.
+function filtersSummary(f: ParsedFilters | null | undefined) {
+  if (!f) return "";
+  const parts: [string, string][] = [
+    ["Location", f.location.join(", ")],
+    ["Industry", f.industry.join(", ")],
+    ["Size", f.size ?? ""],
+    ["Stage", f.stage.join(", ")],
+    ["Tech", f.tech.join(", ")],
+    ["Wants", f.signals.map((t) => SIGNAL_TYPES[t]?.toLowerCase() ?? t).join(", ")],
+  ];
+  return parts.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(" · ");
+}
 
 type Controls = { sort: string; signalType: string; location: string; size: string; stage: string };
 
@@ -83,7 +107,7 @@ export function Searches() {
     fetch(resultsUrl(searchId, controls))
       .then((r) => (r.ok ? r.json() : null))
       .then((body: SearchState | null) => {
-        if (current && body) setSearch((s) => (s && s.id === body.id ? { ...s, matches: body.matches } : s));
+        if (current && body) setSearch((s) => (s && s.id === body.id ? { ...s, matches: body.matches, filters: body.filters } : s));
       })
       .catch(() => undefined);
     return () => {
@@ -193,6 +217,9 @@ export function Searches() {
             {search.status === "completed" &&
               `Done: ${search.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`}
           </p>
+          {filtersSummary(search.filters) && (
+            <p className="text-sm text-ink-soft">Scout understood: {filtersSummary(search.filters)}</p>
+          )}
           {search.status === "completed" && search.error && (
             <p className="text-sm text-ink-soft">{search.error}</p>
           )}

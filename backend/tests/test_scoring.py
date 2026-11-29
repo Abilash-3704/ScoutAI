@@ -58,14 +58,18 @@ async def icp_with(client, fakes, filters=FILTERS, fit=60, timing=40):
     return icp["id"]
 
 
-async def search(client, fakes, domains, icp_id=None, marker="scoring query", **params):
+async def search_body(client, fakes, domains, icp_id=None, marker="scoring query", **params):
     fakes.llm.when(marker, plan("q"))
     fakes.search.results["q"] = [hit(d) for d in domains]
     body = {"query": marker, **({"icp_id": icp_id} if icp_id else {})}
     created = (await client.post("/api/v1/searches", json=body)).json()
     assert created["status"] == "completed"
     response = await client.get(f"/api/v1/searches/{created['id']}", params=params)
-    return response.json()["matches"]
+    return response.json()
+
+
+async def search(client, fakes, domains, icp_id=None, marker="scoring query", **params):
+    return (await search_body(client, fakes, domains, icp_id, marker, **params))["matches"]
 
 
 async def test_a_match_gets_fit_timing_and_overall_scores_with_an_explanation(client, fakes):
