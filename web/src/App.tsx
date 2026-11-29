@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { LogOut, Target, UserRound } from "lucide-react";
+import { Building2, LogOut, Target, UserRound } from "lucide-react";
 
+import { Companies } from "./Companies";
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 import { Alert, Badge, Button, Field, Input } from "./ui";
@@ -129,11 +130,12 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps";
+type Section = "profile" | "icps" | "companies";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "icps", label: "ICPs", icon: Target },
+  { id: "companies", label: "Companies", icon: Building2 },
 ];
 
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
@@ -191,7 +193,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : <Icps />}</div>
+        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : <Companies />}</div>
       </main>
     </div>
   );

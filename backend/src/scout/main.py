@@ -3,9 +3,12 @@
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
+
 from scout.app import create_app
 from scout.config import Settings
 from scout.deps import Dependencies
+from scout.fetching import PoliteFetcher
 from scout.jobs import ArqJobQueue
 from scout.llm import build_llm
 
@@ -30,7 +33,11 @@ app = create_app(
     settings,
     Dependencies(
         search=_NotConfigured("SearchProvider"),
-        fetcher=_NotConfigured("Fetcher"),
+        fetcher=PoliteFetcher(
+            httpx.AsyncClient(timeout=15),
+            user_agent=settings.fetch_user_agent,
+            delay_seconds=settings.fetch_delay_seconds,
+        ),
         llm=build_llm(settings.anthropic_api_key),
         crm=_NotConfigured("CrmConnector"),
         clock=_SystemClock(),

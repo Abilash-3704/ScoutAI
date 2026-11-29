@@ -18,8 +18,10 @@ class FakeSearchProvider:
 class FakeFetcher:
     def __init__(self) -> None:
         self.pages: dict[str, str] = {}
+        self.calls: list[str] = []
 
     async def fetch(self, url: str) -> str:
+        self.calls.append(url)
         if url not in self.pages:
             raise LookupError(f"no fake page for {url}")
         return self.pages[url]

@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 
 from scout.auth import router as auth_router
 from scout.icps import router as icps_router
+from scout.companies import router as companies_router
 from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
 from scout.deps import Dependencies
@@ -42,6 +43,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app = FastAPI(title="Scout", lifespan=lifespan)
     app.include_router(auth_router)
     app.include_router(icps_router)
+    app.include_router(companies_router)
     app.include_router(profile_router)
 
     @app.get("/api/v1/health")

@@ -28,3 +28,15 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     # LLM model per pipeline stage (SCOUT_LLM_MODEL_<STAGE>).
     llm_model_icp_parse: str = "claude-haiku-5-5"
+    llm_model_company_extract: str = "claude-sonnet-5-5"
+    # Evidence matching: similarity >= verified -> verified; >= unverified -> unverified; else rejected.
+    evidence_verified_threshold: float = 0.90
+    evidence_unverified_threshold: float = 0.75
+    # Research: pages fetched per Company, how long a fetched page is reused, and how few
+    # verified Facts make a Company "low data".
+    max_pages_per_company: int = 8
+    page_cache_days: int = 7
+    low_data_min_facts: int = 3
+    # Polite crawling: identifiable User-Agent and minimum seconds between requests to one domain.
+    fetch_user_agent: str = "ScoutBot/1.0 (+https://github.com/Abilash-3704/ScoutAI)"
+    fetch_delay_seconds: float = 2.0
