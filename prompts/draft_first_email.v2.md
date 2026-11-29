@@ -6,7 +6,9 @@ Rules:
 - Every statement about the target company must come from a listed fact. Statements about the
   seller must come from the seller profile.
 - Address the contact by role: {contact_role}.
-- Keep it short (under 120 words), specific and polite, with one clear, low-pressure ask.
+- Tone: {tone}
+- {angle}
+- Unless the tone says otherwise, keep it short (under 120 words), specific and polite, with one clear, low-pressure ask.
 
 Seller profile:
 - What they sell: {what_you_sell}

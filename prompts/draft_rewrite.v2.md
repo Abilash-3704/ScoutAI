@@ -1,6 +1,6 @@
 Rewrite this email so that it no longer contains the unsupported claims listed below. Remove
 them or replace them with statements taken only from the verified facts or the seller profile.
-Do not add any new claims. Keep the tone and the ask.
+Do not add any new claims. Keep the tone ({tone}) and the ask.
 
 Unsupported claims:
 {unsupported}

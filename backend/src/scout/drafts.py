@@ -7,7 +7,7 @@ if the claim's words really are in the email and its Fact id is one of the Compa
 Facts that were given to the model. Unsupported claims trigger one rewrite, then are flagged."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -25,6 +25,19 @@ from scout.prompts import load_prompt
 
 KIND_FIRST_EMAIL = "first_email"
 
+TONES = {
+    "friendly": "friendly: warm and conversational",
+    "formal": "formal: polished and respectful, no slang",
+    "short": "short: as brief as possible, under 60 words",
+    "direct": "direct: plain and to the point, lead with the ask",
+}
+DEFAULT_TONE = "polite and professional"
+ANGLES = (
+    "Angle: open with the most relevant fact about the company.",
+    "Angle: open with the seller's key benefit, then tie it to the company.",
+    "Angle: open with a question the contact would care about, grounded in a listed fact.",
+)
+
 
 class Draft(Base):
     __tablename__ = "drafts"
@@ -33,7 +46,10 @@ class Draft(Base):
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(30))
     contact_role: Mapped[str] = mapped_column(String(100))
+    draft_id: Mapped[int] = mapped_column(Integer, index=True)  # groups a Draft's versions
     version: Mapped[int] = mapped_column(Integer, default=1)
+    tone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    origin: Mapped[str] = mapped_column(String(20), default="generated")
     subject: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
     fact_ids: Mapped[list] = mapped_column(JSONB)
@@ -100,7 +116,33 @@ def _email(raw: dict) -> _Email:
         raise LlmError("The language model's draft was unusable; try again")
 
 
-async def write_checked_email(app, *, company_name, role, profile, facts) -> dict:
+def claim_result(claims: list[dict], rewritten: bool) -> dict:
+    flagged = any(not c["mapped"] for c in claims)
+    return {
+        "fact_ids": sorted({c["fact_id"] for c in claims if c["fact_id"] is not None}),
+        "claim_check": {
+            "status": "flagged" if flagged else "passed",
+            "rewritten": rewritten,
+            "claims": claims,
+        },
+    }
+
+
+async def check_claims(app, body: str, profile, facts) -> list[dict]:
+    """Claim-check an email body as is (used for user edits: no rewrite, the user decides)."""
+    settings = app.state.settings
+    prompt = load_prompt(settings.prompts_dir, "draft_claims")
+    raw = await app.state.deps.llm.complete_json(
+        prompt.render(body=body, **_profile_values(profile), facts=facts_block(facts)),
+        {},
+        model=settings.llm_model_draft,
+    )
+    return validate_claims(raw, body, {f.id for f in facts})
+
+
+async def write_checked_email(
+    app, *, company_name, role, profile, facts, tone: str | None = None, angle: int = 0
+) -> dict:
     """Generate, claim-check, rewrite once if needed, and return the result to store."""
     settings = app.state.settings
     llm = app.state.deps.llm
@@ -110,6 +152,7 @@ async def write_checked_email(app, *, company_name, role, profile, facts) -> dic
         for n in ("draft_first_email", "draft_claims", "draft_rewrite")
     }
     common = {**_profile_values(profile), "facts": facts_block(facts)}
+    tone_text = TONES.get(tone or "", DEFAULT_TONE)
     verified_ids = {f.id for f in facts}
 
     async def check(body: str) -> list[dict]:
@@ -121,7 +164,11 @@ async def write_checked_email(app, *, company_name, role, profile, facts) -> dic
     email = _email(
         await llm.complete_json(
             prompts["draft_first_email"].render(
-                contact_role=role, company_name=company_name, **common
+                contact_role=role,
+                company_name=company_name,
+                tone=tone_text,
+                angle=ANGLES[angle % len(ANGLES)],
+                **common,
             ),
             _Email.model_json_schema(),
             model=model,
@@ -137,6 +184,7 @@ async def write_checked_email(app, *, company_name, role, profile, facts) -> dic
                     unsupported="\n".join(f"- {c['text']}" for c in unmapped),
                     subject=email.subject,
                     body=email.body,
+                    tone=tone_text,
                     **common,
                 ),
                 _Email.model_json_schema(),
@@ -144,16 +192,11 @@ async def write_checked_email(app, *, company_name, role, profile, facts) -> dic
             )
         )
         claims = await check(email.body)
-    flagged = any(not c["mapped"] for c in claims)
     return {
         "subject": email.subject,
         "body": email.body,
-        "fact_ids": sorted({c["fact_id"] for c in claims if c["fact_id"] is not None}),
-        "claim_check": {
-            "status": "flagged" if flagged else "passed",
-            "rewritten": rewritten,
-            "claims": claims,
-        },
+        **claim_result(claims, rewritten),
+        "tone": tone,
         "prompt_version": ", ".join(f"{p.name}.v{p.version}" for p in prompts.values()),
         "model": model,
     }
@@ -163,9 +206,12 @@ async def write_checked_email(app, *, company_name, role, profile, facts) -> dic
 
 router = APIRouter(prefix="/api/v1")
 
+ToneName = Literal["friendly", "formal", "short", "direct"]
+
 
 class DraftIn(BaseModel):
     contact_role: str = Field(max_length=100)
+    tone: ToneName | None = None
 
     @field_validator("contact_role")
     @classmethod
@@ -176,7 +222,29 @@ class DraftIn(BaseModel):
         return v
 
 
-async def _draft_json(db, draft: Draft) -> dict:
+class DraftEdit(BaseModel):
+    subject: str
+    body: str
+
+    @field_validator("subject", "body")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("cannot be empty")
+        return v
+
+
+class RegenerateIn(BaseModel):
+    tone: ToneName | None = None
+
+
+class VariantsIn(BaseModel):
+    count: int = Field(default=2, ge=2, le=3)
+    tone: ToneName | None = None
+
+
+async def _draft_json(db, draft: Draft, company_id: int) -> dict:
     """The Draft plus the Facts it cites, so the editor can show each claim's Fact and source."""
     ids = draft.fact_ids
     facts = (
@@ -185,11 +253,14 @@ async def _draft_json(db, draft: Draft) -> dict:
         else []
     )
     return {
-        "id": draft.id,
-        "company_id": None,
+        "id": draft.draft_id,
+        "company_id": company_id,
         "kind": draft.kind,
         "contact_role": draft.contact_role,
+        "slot": f"{draft.kind}:{draft.contact_role}",
         "version": draft.version,
+        "tone": draft.tone,
+        "origin": draft.origin,
         "subject": draft.subject,
         "body": draft.body,
         "fact_ids": draft.fact_ids,
@@ -201,6 +272,94 @@ async def _draft_json(db, draft: Draft) -> dict:
     }
 
 
+async def _verified_facts(db, company_id: int) -> list[Fact]:
+    facts = list(
+        await db.scalars(
+            select(Fact)
+            .where(Fact.company_id == company_id, *displayable_filters(False))
+            .order_by(Fact.id)
+        )
+    )
+    if not facts:
+        raise HTTPException(
+            status_code=422,
+            detail="This Company has no verified Facts yet, so there is nothing to write from",
+        )
+    return facts
+
+
+def _llm_errors(call):
+    """Run a model-backed step, turning model failures into HTTP errors."""
+
+    async def run(*args, **kwargs):
+        try:
+            return await call(*args, **kwargs)
+        except LlmNotConfigured as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        except LlmError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+
+    return run
+
+
+async def _generate(app, db, user, company_id, facts, *, role, tone, angle=0) -> dict:
+    company = await db.get(Company, company_id)
+    profile = await db.get(SellerProfile, user.id)
+    return await _llm_errors(write_checked_email)(
+        app,
+        company_name=company.name or company.domain,
+        role=role,
+        profile=profile,
+        facts=facts,
+        tone=tone,
+        angle=angle,
+    )
+
+
+async def _new_draft(db, account, role, result, origin="generated") -> Draft:
+    draft = Draft(
+        account_id=account.id,
+        kind=KIND_FIRST_EMAIL,
+        contact_role=role,
+        version=1,
+        draft_id=0,
+        origin=origin,
+        **result,
+    )
+    db.add(draft)
+    await db.flush()
+    draft.draft_id = draft.id
+    return draft
+
+
+async def _versions(db, account, draft_id: int) -> list[Draft]:
+    """All versions of one Draft, newest first (404 if it is not this user's)."""
+    rows = list(
+        await db.scalars(
+            select(Draft)
+            .where(Draft.account_id == account.id, Draft.draft_id == draft_id)
+            .order_by(Draft.version.desc())
+        )
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    return rows
+
+
+def _next_version(current: Draft, origin: str, **fields) -> Draft:
+    keep = {
+        "account_id": current.account_id,
+        "kind": current.kind,
+        "contact_role": current.contact_role,
+        "draft_id": current.draft_id,
+        "version": current.version + 1,
+        "tone": current.tone,
+        "prompt_version": current.prompt_version,
+        "model": current.model,
+    }
+    return Draft(**{**keep, "origin": origin, **fields})
+
+
 @router.post("/accounts/{company_id}/drafts", status_code=201)
 async def create_draft(
     company_id: int, body: DraftIn, request: Request, user: User = Depends(current_user)
@@ -208,58 +367,149 @@ async def create_draft(
     app = request.app
     async with app.state.db() as db:
         account = await _account(db, user, company_id)
-        company = await db.get(Company, company_id)
-        facts = list(
-            await db.scalars(
-                select(Fact)
-                .where(Fact.company_id == company_id, *displayable_filters(False))
-                .order_by(Fact.id)
-            )
+        facts = await _verified_facts(db, company_id)
+        result = await _generate(
+            app, db, user, company_id, facts, role=body.contact_role, tone=body.tone
         )
-        if not facts:
-            raise HTTPException(
-                status_code=422,
-                detail="This Company has no verified Facts yet, so there is nothing to write from",
-            )
-        profile = await db.get(SellerProfile, user.id)
-        try:
-            result = await write_checked_email(
-                app,
-                company_name=company.name or company.domain,
-                role=body.contact_role,
-                profile=profile,
-                facts=facts,
-            )
-        except LlmNotConfigured as exc:
-            raise HTTPException(status_code=503, detail=str(exc))
-        except LlmError as exc:
-            raise HTTPException(status_code=502, detail=str(exc))
-        draft = Draft(
-            account_id=account.id,
-            kind=KIND_FIRST_EMAIL,
-            contact_role=body.contact_role,
-            version=1,
-            **result,
-        )
-        db.add(draft)
+        draft = await _new_draft(db, account, body.contact_role, result)
         await db.commit()
         await db.refresh(draft)
-        out = await _draft_json(db, draft)
-        out["company_id"] = company_id
-        return out
+        return await _draft_json(db, draft, company_id)
 
 
 @router.get("/accounts/{company_id}/drafts")
 async def list_drafts(company_id: int, request: Request, user: User = Depends(current_user)):
+    """Each Draft (and Variant) at its current version, newest first."""
     async with request.app.state.db() as db:
         account = await _account(db, user, company_id)
         await db.commit()
         rows = await db.scalars(
-            select(Draft).where(Draft.account_id == account.id).order_by(Draft.id.desc())
+            select(Draft).where(Draft.account_id == account.id).order_by(Draft.version.desc())
         )
-        out = []
-        for draft in rows:
-            item = await _draft_json(db, draft)
-            item["company_id"] = company_id
-            out.append(item)
-        return out
+        current: dict[int, Draft] = {}
+        for d in rows:
+            current.setdefault(d.draft_id, d)
+        ordered = sorted(current.values(), key=lambda d: d.draft_id, reverse=True)
+        return [await _draft_json(db, d, company_id) for d in ordered]
+
+
+@router.get("/accounts/{company_id}/drafts/{draft_id}/versions")
+async def draft_versions(
+    company_id: int, draft_id: int, request: Request, user: User = Depends(current_user)
+):
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        await db.commit()
+        rows = await _versions(db, account, draft_id)
+        return [await _draft_json(db, d, company_id) for d in rows]
+
+
+@router.put("/accounts/{company_id}/drafts/{draft_id}")
+async def edit_draft(
+    company_id: int,
+    draft_id: int,
+    edit: DraftEdit,
+    request: Request,
+    user: User = Depends(current_user),
+):
+    """A user edit: saved as a new version and claim-checked, but never rewritten."""
+    app = request.app
+    async with app.state.db() as db:
+        account = await _account(db, user, company_id)
+        current = (await _versions(db, account, draft_id))[0]
+        facts = await _verified_facts(db, company_id)
+        profile = await db.get(SellerProfile, user.id)
+        claims = await _llm_errors(check_claims)(app, edit.body, profile, facts)
+        draft = _next_version(
+            current, "edited", subject=edit.subject, body=edit.body, **claim_result(claims, False)
+        )
+        db.add(draft)
+        await db.commit()
+        await db.refresh(draft)
+        return await _draft_json(db, draft, company_id)
+
+
+@router.post("/accounts/{company_id}/drafts/{draft_id}/regenerate")
+async def regenerate_draft(
+    company_id: int,
+    draft_id: int,
+    body: RegenerateIn,
+    request: Request,
+    user: User = Depends(current_user),
+):
+    """Write the Draft again (optionally in a new tone), with the full claim check."""
+    app = request.app
+    async with app.state.db() as db:
+        account = await _account(db, user, company_id)
+        current = (await _versions(db, account, draft_id))[0]
+        facts = await _verified_facts(db, company_id)
+        result = await _generate(
+            app,
+            db,
+            user,
+            company_id,
+            facts,
+            role=current.contact_role,
+            tone=body.tone or current.tone,
+        )
+        draft = _next_version(current, "tone" if body.tone else "regenerated", **result)
+        db.add(draft)
+        await db.commit()
+        await db.refresh(draft)
+        return await _draft_json(db, draft, company_id)
+
+
+@router.post("/accounts/{company_id}/drafts/{draft_id}/variants", status_code=201)
+async def create_variants(
+    company_id: int,
+    draft_id: int,
+    body: VariantsIn,
+    request: Request,
+    user: User = Depends(current_user),
+):
+    """2-3 sibling Drafts for the same slot (account, kind and contact role)."""
+    app = request.app
+    async with app.state.db() as db:
+        account = await _account(db, user, company_id)
+        current = (await _versions(db, account, draft_id))[0]
+        facts = await _verified_facts(db, company_id)
+        made = []
+        for i in range(body.count):
+            result = await _generate(
+                app,
+                db,
+                user,
+                company_id,
+                facts,
+                role=current.contact_role,
+                tone=body.tone or current.tone,
+                angle=i,
+            )
+            made.append(await _new_draft(db, account, current.contact_role, result, "variant"))
+        await db.commit()
+        return [await _draft_json(db, d, company_id) for d in made]
+
+
+async def _suggest(app, subject: str, body: str) -> list[str]:
+    settings = app.state.settings
+    prompt = load_prompt(settings.prompts_dir, "draft_subjects")
+    raw = await app.state.deps.llm.complete_json(
+        prompt.render(subject=subject, body=body), {}, model=settings.llm_model_draft
+    )
+    items = raw.get("subjects") if isinstance(raw, dict) else None
+    if not isinstance(items, list):
+        raise LlmError("Subject suggestions were unusable; try again")
+    return [s.strip() for s in items if isinstance(s, str) and s.strip()][:3]
+
+
+@router.post("/accounts/{company_id}/drafts/{draft_id}/subjects")
+async def suggest_subjects(
+    company_id: int, draft_id: int, request: Request, user: User = Depends(current_user)
+):
+    """Alternative subject lines for the current version; nothing is saved until the user edits."""
+    app = request.app
+    async with app.state.db() as db:
+        account = await _account(db, user, company_id)
+        current = (await _versions(db, account, draft_id))[0]
+        await db.commit()
+    return {"subjects": await _llm_errors(_suggest)(app, current.subject, current.body)}

@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useToast } from "./Toast";
-import { Badge, Button, Card, Field, Input } from "./ui";
+import { Badge, Button, Card, Field, Input, Textarea } from "./ui";
 
 type Claim = { text: string; source: string; fact_id: number | null; mapped: boolean };
 type DraftFact = { id: number; kind: string; value: string; source_url: string; evidence: string };
 type Draft = {
   id: number;
   contact_role: string;
+  version: number;
+  tone: string | null;
   subject: string;
   body: string;
   claim_check: { status: string; rewritten: boolean; claims: Claim[] };
@@ -50,7 +52,219 @@ function Highlighted({ draft }: { draft: Draft }) {
   return <p className="whitespace-pre-wrap text-sm leading-relaxed">{parts}</p>;
 }
 
-/** Generate a first-email Draft for an Account and review it with its claims highlighted. */
+const TONES = ["friendly", "formal", "short", "direct"];
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const base = (companyId: number, id?: number) =>
+  `/api/v1/accounts/${companyId}/drafts${id === undefined ? "" : `/${id}`}`;
+
+async function errorDetail(r: Response) {
+  return r.json().then((b) => (typeof b?.detail === "string" ? b.detail : null)).catch(() => null);
+}
+
+const post = (payload?: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: payload === undefined ? undefined : JSON.stringify(payload),
+});
+
+/** One Draft at its current version: highlighted claims, inline edit, tones, history, subject ideas. */
+function DraftCard({
+  companyId,
+  draft,
+  onChange,
+  onVariants,
+}: {
+  companyId: number;
+  draft: Draft;
+  onChange: (d: Draft) => void;
+  onVariants: (d: Draft[]) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [subject, setSubject] = useState(draft.subject);
+  const [body, setBody] = useState(draft.body);
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [history, setHistory] = useState<Draft[] | null>(null);
+
+  /** Call the API; on success run `done` with the JSON, on failure toast the server's reason. */
+  async function call<T>(path: string, init: RequestInit | undefined, fallback: string, done: (j: T) => void) {
+    setBusy(true);
+    try {
+      const r = await fetch(`${base(companyId, draft.id)}${path}`, init);
+      if (!r.ok) {
+        toast.error((await errorDetail(r)) ?? fallback);
+        return;
+      }
+      done((await r.json()) as T);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const saved = (d: Draft) => {
+    onChange(d);
+    setSubject(d.subject);
+    setBody(d.body);
+    setEditing(false);
+    setIdeas([]);
+    setHistory((h) => (h ? [d, ...h.filter((v) => v.version !== d.version)] : h));
+  };
+  const retone = (tone?: string) =>
+    call<Draft>(
+      "/regenerate",
+      post(tone ? { tone } : {}),
+      "Could not regenerate; try again",
+      (d) => {
+        saved(d);
+        toast.success(tone ? `Rewritten in a ${tone} tone` : "Regenerated as a new version");
+      },
+    );
+  const save = () =>
+    call<Draft>(
+      "",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject: subject.trim(), body: body.trim() }),
+      },
+      "Could not save the edit; try again",
+      (d) => {
+        saved(d);
+        toast.success("Saved as a new version");
+      },
+    );
+
+  const flagged = draft.claim_check.claims.filter((c) => !c.mapped).length;
+  const changed = subject.trim() !== draft.subject || body.trim() !== draft.body;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>{draft.contact_role}</Badge>
+        <Badge>Version {draft.version}</Badge>
+        {draft.tone && <Badge>{cap(draft.tone)} tone</Badge>}
+      </div>
+      {editing ? (
+        <div className="flex flex-col gap-2">
+          <Field label="Subject">
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          </Field>
+          <Field label="Body">
+            <Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button disabled={busy || !subject.trim() || !body.trim() || !changed} onClick={save}>
+              Save new version
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEditing(false);
+                setSubject(draft.subject);
+                setBody(draft.body);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <span className="text-sm font-medium">{draft.subject}</span>
+          <Highlighted draft={draft} />
+          {flagged > 0 ? (
+            <p className="text-sm text-amber-800">
+              {flagged} {flagged === 1 ? "claim" : "claims"} could not be matched to a verified Fact (highlighted in
+              amber). Check or remove before sending.
+            </p>
+          ) : (
+            <p className="text-sm text-ink-soft">Every claim is backed by a verified Fact. Hover a highlight to see it.</p>
+          )}
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {!editing && (
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={() => retone()}>
+          Regenerate
+        </Button>
+        {TONES.map((t) => (
+          <Button key={t} variant="ghost" disabled={busy} onClick={() => retone(t)}>
+            {cap(t)}
+          </Button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() =>
+            call<Draft[]>("/variants", post({ count: 2 }), "Could not write variants; try again", (ds) => {
+              onVariants(ds);
+              toast.success("Variants written");
+            })
+          }
+        >
+          Generate variants
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() =>
+            call<{ subjects: string[] }>("/subjects", post(), "Could not suggest subjects; try again", (j) =>
+              setIdeas(j.subjects),
+            )
+          }
+        >
+          Suggest subjects
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() =>
+            history
+              ? setHistory(null)
+              : call<Draft[]>("/versions", undefined, "Could not load the history; try again", setHistory)
+          }
+        >
+          Version history
+        </Button>
+      </div>
+      {ideas.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {ideas.map((s) => (
+            <Button
+              key={s}
+              variant="secondary"
+              onClick={() => {
+                setSubject(s);
+                setBody(draft.body);
+                setEditing(true);
+              }}
+            >
+              {s}
+            </Button>
+          ))}
+        </div>
+      )}
+      {history && (
+        <ol aria-label="Versions" className="flex flex-col gap-2 border-t border-line pt-2">
+          {history.map((v) => (
+            <li key={v.version} className="text-sm">
+              <span className="font-medium">Version {v.version}</span> <span className="text-ink-soft">{v.subject}</span>
+              <p className="whitespace-pre-wrap text-ink-soft">{v.body}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Generate a first-email Draft for an Account, then edit, retone, regenerate and compare Variants. */
 export function DraftPanel({ companyId }: { companyId: number }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [role, setRole] = useState("");
@@ -59,7 +273,7 @@ export function DraftPanel({ companyId }: { companyId: number }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/v1/accounts/${companyId}/drafts`)
+    fetch(base(companyId))
       .then((r) => (r.ok ? (r.json() as Promise<Draft[]>) : []))
       .then((d) => live && setDrafts((cur) => (cur.length ? cur : d))) // never clobber a fresh draft
       .catch(() => {});
@@ -71,14 +285,9 @@ export function DraftPanel({ companyId }: { companyId: number }) {
   async function generate() {
     setBusy(true);
     try {
-      const r = await fetch(`/api/v1/accounts/${companyId}/drafts`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact_role: role.trim() }),
-      });
+      const r = await fetch(base(companyId), post({ contact_role: role.trim() }));
       if (!r.ok) {
-        const detail = await r.json().then((b) => (typeof b?.detail === "string" ? b.detail : null)).catch(() => null);
-        toast.error(detail ?? "Could not write the draft; try again");
+        toast.error((await errorDetail(r)) ?? "Could not write the draft; try again");
         return;
       }
       const draft = (await r.json()) as Draft;
@@ -88,9 +297,6 @@ export function DraftPanel({ companyId }: { companyId: number }) {
       setBusy(false);
     }
   }
-
-  const latest = drafts[0];
-  const flagged = latest ? latest.claim_check.claims.filter((c) => !c.mapped).length : 0;
 
   return (
     <Card>
@@ -103,23 +309,17 @@ export function DraftPanel({ companyId }: { companyId: number }) {
           Generate first email
         </Button>
       </div>
-      {latest && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Badge>{latest.contact_role}</Badge>
-            <span className="text-sm font-medium">{latest.subject}</span>
-          </div>
-          <Highlighted draft={latest} />
-          {flagged > 0 ? (
-            <p className="text-sm text-amber-800">
-              {flagged} {flagged === 1 ? "claim" : "claims"} could not be matched to a verified Fact (highlighted in
-              amber). Check or remove before sending.
-            </p>
-          ) : (
-            <p className="text-sm text-ink-soft">Every claim is backed by a verified Fact. Hover a highlight to see it.</p>
-          )}
-        </div>
-      )}
+      <div className="flex flex-col gap-3">
+        {drafts.map((d) => (
+          <DraftCard
+            key={d.id}
+            companyId={companyId}
+            draft={d}
+            onChange={(n) => setDrafts((all) => all.map((x) => (x.id === n.id ? n : x)))}
+            onVariants={(vs) => setDrafts((all) => [...vs, ...all])}
+          />
+        ))}
+      </div>
     </Card>
   );
 }
