@@ -190,9 +190,10 @@ def score(
 
 
 async def score_company(
-    db, company, icp, now: datetime, settings: Settings
+    db, company, icp, now: datetime, settings: Settings, search_filters: dict | None = None
 ) -> Scored:
-    """Score a researched Company against an ICP (or None for a plain-English Search)."""
+    """Score a researched Company against an ICP's filters, or (no ICP) the filters parsed
+    from a plain-English Search's query, if any, with the default weights."""
     from scout.enrichment import tech_stack_json
 
     rows = await db.scalars(
@@ -209,6 +210,6 @@ async def score_company(
         facts.setdefault(fact.kind, fact.value)
     tech = [t["name"] for t in await tech_stack_json(db, company, False)]
     signals = await signals_json(db, company, False, now, settings)
-    filters = icp.filters if icp is not None else {}
+    filters = icp.filters if icp is not None else (search_filters or {})
     weights = (icp.fit_weight, icp.timing_weight) if icp is not None else DEFAULT_WEIGHTS
     return score(filters, weights, facts, tech, signals)
