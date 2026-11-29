@@ -90,6 +90,24 @@ async def test_a_feed_that_fails_never_fails_the_search(feed_client, fakes):
     fakes.feeds.failing.discard(FEED)
 
 
+async def test_a_search_that_continues_on_feeds_after_discovery_failed_says_so(feed_client, fakes):
+    from scout.search_providers import SearchNotConfigured
+
+    await signup(feed_client)
+    a = new_domain()
+    prepare_company(fakes, a)
+    fakes.feeds.feeds[FEED] = [entry(f"{a} raises")]
+    fakes.search.errors["q-broken"] = SearchNotConfigured("Set TAVILY_API_KEY to search the web")
+
+    response = await run(feed_client, fakes, ["q-broken"], {}, [{"name": "A", "domain": a}])
+
+    body = response.json()
+    assert body["status"] == "completed"
+    assert [m["domain"] for m in body["matches"]] == [a]
+    assert "TAVILY_API_KEY" in body["error"]
+    fakes.search.errors.clear()
+
+
 async def test_a_search_can_be_fed_by_feeds_alone(feed_client, fakes):
     await signup(feed_client)
     a = new_domain()

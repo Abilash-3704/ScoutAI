@@ -213,3 +213,25 @@ async def test_progress_streams_over_sse_and_requires_login(client, fakes):
 
     await client.post("/api/v1/auth/logout")
     assert (await client.get(f"/api/v1/searches/{search['id']}/events")).status_code == 401
+
+
+async def test_an_unexpected_error_after_discovery_fails_the_search_and_ends_the_stream(
+    client, fakes, monkeypatch
+):
+    from scout import searches
+
+    async def boom(*args, **kwargs):
+        raise ValueError("kaboom")
+
+    monkeypatch.setattr(searches, "_research_match", boom)
+    await signup(client)
+    a = new_domain()
+    prepare_company(fakes, a)
+
+    search = (await start(client, fakes, ["q"], {"q": [hit(a)]}, query="stream me")).json()
+
+    assert search["status"] == "failed"
+    assert search["error"]
+    response = await client.get(f"/api/v1/searches/{search['id']}/events")
+    events = [block.split("\n")[0] for block in response.text.strip().split("\n\n")]
+    assert events[-1] == "event: done"
