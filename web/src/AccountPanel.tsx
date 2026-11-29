@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+
+import { Alert, Badge, Button, Card, Field, Textarea } from "./ui";
+
+export const DISMISSAL_REASONS = [
+  "too_small",
+  "too_large",
+  "wrong_industry",
+  "wrong_location",
+  "competitor",
+  "existing_customer",
+  "bad_timing",
+  "other",
+] as const;
+
+const STATUSES = ["new", "reviewing", "approved", "contacted"] as const;
+
+const label = (s: string) => s.replace(/_/g, " ");
+
+type Activity = {
+  id: number;
+  kind: string;
+  from_status: string | null;
+  to_status: string | null;
+  detail: string | null;
+  created_at: string;
+};
+
+type Account = {
+  company_id: number;
+  status: string;
+  notes: string;
+  dismissal_reason: string | null;
+  dismissal_note: string | null;
+  activity: Activity[];
+};
+
+function describe(a: Activity) {
+  if (a.kind === "status_change") return `Status ${a.from_status} to ${a.to_status}`;
+  if (a.kind === "dismissed") return `Dismissed (${a.detail})`;
+  return "Notes updated";
+}
+
+/** The signed-in user's own Account for a Company: status, notes, dismissal and activity. */
+export function AccountPanel({ companyId }: { companyId: number }) {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [notes, setNotes] = useState("");
+  const [reason, setReason] = useState<string>("too_small");
+  const [note, setNote] = useState("");
+  const [dismissing, setDismissing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function load(a: Account) {
+    setAccount(a);
+    setNotes(a.notes);
+  }
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/v1/accounts/${companyId}`)
+      .then((r) => (r.ok ? (r.json() as Promise<Account>) : null))
+      .then((a) => live && a && load(a))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [companyId]);
+
+  async function send(method: string, path: string, body: unknown) {
+    setError(null);
+    const r = await fetch(`/api/v1/accounts/${companyId}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      setError("Could not save; try again");
+      return;
+    }
+    load((await r.json()) as Account);
+  }
+
+  if (!account) return null;
+  const dismissed = account.status === "dismissed";
+
+  return (
+    <Card>
+      <div className="mb-3 flex items-center gap-2">
+        <h3 className="text-base font-bold">Your account</h3>
+        <Badge>{label(account.status)}</Badge>
+        {dismissed && account.dismissal_reason && <Badge>{label(account.dismissal_reason)}</Badge>}
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <div className="mb-3 flex flex-wrap items-end gap-3">
+        <Field label="Status">
+          <select
+            className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+            value={dismissed ? "" : account.status}
+            onChange={(e) => e.target.value && send("PATCH", "", { status: e.target.value })}
+          >
+            {dismissed && <option value="">dismissed</option>}
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {!dismissed && !dismissing && (
+          <Button variant="secondary" onClick={() => setDismissing(true)}>
+            Dismiss
+          </Button>
+        )}
+      </div>
+      {dismissing && !dismissed && (
+        <div className="mb-3 flex flex-col gap-3 rounded-field border border-line p-3">
+          <Field label="Dismissal reason">
+            <select
+              className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            >
+              {DISMISSAL_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {label(r)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Dismissal note (optional)">
+            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex gap-2">
+            <Button
+              onClick={async () => {
+                await send("POST", "/dismiss", { reason, note: note.trim() || null });
+                setDismissing(false);
+                setNote("");
+              }}
+            >
+              Confirm dismissal
+            </Button>
+            <Button variant="ghost" onClick={() => setDismissing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      <Field label="Notes">
+        <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
+      <Button
+        variant="secondary"
+        className="mt-2"
+        disabled={notes === account.notes}
+        onClick={() => send("PATCH", "", { notes })}
+      >
+        Save notes
+      </Button>
+      <h4 className="mb-1 mt-5 text-sm font-bold">Activity</h4>
+      {account.activity.length === 0 ? (
+        <p className="text-sm text-ink-soft">No activity yet.</p>
+      ) : (
+        <ul className="text-sm text-ink-soft">
+          {account.activity.map((a) => (
+            <li key={a.id}>{describe(a)}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
