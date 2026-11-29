@@ -11,7 +11,7 @@ from test_companies import detail, llm_answer, new_domain, research
 
 from scout.app import create_app
 from scout.config import Settings
-from scout.signals import freshness_windows, recency
+from scout.signals import freshness_windows, parse_date, recency, signal_confidence, strength
 
 NEWS_TEXT = "Acme raised a $10M Series A led by Foo Capital on 2025-12-15. Acme is hiring 12 engineers."
 PRESS_TEXT = "Press release: Acme closes $10M Series A round, announced 2025-12-16."
@@ -185,7 +185,6 @@ async def test_a_corroborating_fact_from_another_source_is_linked_and_raises_con
     assert [c["source_url"] for c in s["corroborations"]] == [f"https://{d}/press"]
     assert s["corroborations"][0]["evidence"] == "Acme closes $10M Series A round"
     assert s["confidence"] > a["confidence"]
-    assert s["strength"] != a["strength"]
 
 
 async def test_unverified_or_same_source_facts_do_not_corroborate(client, fakes):
@@ -215,3 +214,47 @@ async def test_signals_of_different_types_or_far_apart_dates_do_not_corroborate(
 
     assert len(body["signals"]) == 3
     assert all(s["corroborations"] == [] for s in body["signals"])
+
+
+# --- strength -----------------------------------------------------------------------------
+
+
+def test_one_exact_quote_from_one_source_is_strong():
+    confidence = signal_confidence(1.0, 0, Settings())
+
+    assert strength(confidence) == "strong"
+
+
+def test_a_fuzzy_verified_quote_is_moderate_until_corroborated():
+    settings = Settings()
+    alone = signal_confidence(0.92, 0, settings)
+    corroborated = signal_confidence(0.92, 1, settings)
+
+    assert strength(alone) == "moderate"
+    assert strength(corroborated) == "strong"
+    assert corroborated > alone
+
+
+def test_corroboration_never_lowers_confidence():
+    settings = Settings()
+    levels = [signal_confidence(1.0, n, settings) for n in range(4)]
+
+    assert levels == sorted(levels)
+
+
+# --- dates --------------------------------------------------------------------------------
+
+
+def test_a_year_month_date_means_the_end_of_the_month():
+    assert parse_date("2025-12") == date(2025, 12, 31)
+    assert parse_date("2024-02") == date(2024, 2, 29)
+    assert parse_date("2025-12-15") == date(2025, 12, 15)
+    assert parse_date("2025-13") is None
+
+
+def test_a_month_only_hiring_signal_is_not_labelled_stale_early():
+    windows = freshness_windows(Settings())
+    hired = parse_date("2025-12")  # could be any day in December; assume the latest
+
+    assert recency("hiring", hired, at(2026, 3, 1), windows) == "recent"  # 60 days after Dec 31
+    assert recency("hiring", hired, at(2026, 3, 2), windows) == "stale"  # 61 days

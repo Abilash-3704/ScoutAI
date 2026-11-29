@@ -11,14 +11,16 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, delete, func, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, delete, func, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.auth import current_user
 from scout.db import Base, User
 from scout.evidence import Thresholds, match_evidence
+from scout.facts import Fact, add_fact, clean_text, displayable_filters, fact_json
 from scout.llm import LlmError, LlmNotConfigured
 from scout.prompts import load_prompt
+from scout.signals import signals_json, store_signals
 
 PROMPT_NAME = "company_extract"
 FACT_KINDS = {
@@ -71,21 +73,6 @@ class Page(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class Fact(Base):
-    __tablename__ = "facts"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
-    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(50))
-    value: Mapped[str] = mapped_column(Text)
-    source_url: Mapped[str] = mapped_column(String(2000))
-    evidence: Mapped[str] = mapped_column(Text)
-    state: Mapped[str] = mapped_column(String(20))
-    confidence: Mapped[float] = mapped_column(Float)
-    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
 class SuggestedContact(Base):
     __tablename__ = "contacts_suggested"
 
@@ -118,43 +105,21 @@ def candidate_pages(domain: str, limit: int) -> list[tuple[str, str]]:
     return [(f"https://{domain}/{path}", kind) for path, kind in PAGE_PATHS][:limit]
 
 
-def _text(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
-
-
 def _on_company_site(url: str, domain: str) -> bool:
     host = (urlsplit(url).hostname or "").removeprefix("www.")
     return host == domain or host.endswith("." + domain)
 
 
-def _fact_json(f: Fact) -> dict:
-    return {
-        "id": f.id,
-        "kind": f.kind,
-        "value": f.value,
-        "source_url": f.source_url,
-        "evidence": f.evidence,
-        "state": f.state,
-        "confidence": round(f.confidence, 3),
-    }
-
-
-async def _company_json(db, company: Company, include_unverified: bool, app) -> dict:
-    from scout.signals import signals_json
-
-    shown = ["verified", "unverified"] if include_unverified else ["verified"]
-    signals = await signals_json(
-        db, company, include_unverified, app.state.deps.clock.now(), app.state.settings
-    )
+async def _company_json(
+    db, company: Company, include_unverified: bool, clock, settings
+) -> dict:
+    signals = await signals_json(db, company, include_unverified, clock.now(), settings)
     facts = await db.scalars(
         select(Fact)
         .where(
             Fact.company_id == company.id,
             Fact.kind.in_(FACT_KINDS),  # Signal Facts are shown as Signals
-            Fact.state.in_(shown),
-            # Defence in depth: a Fact without a source and a quote is never displayed.
-            func.length(Fact.source_url) > 0,
-            func.length(Fact.evidence) > 0,
+            *displayable_filters(include_unverified),
         )
         .order_by(Fact.id)
     )
@@ -178,13 +143,19 @@ async def _company_json(db, company: Company, include_unverified: bool, app) -> 
         "low_data": company.low_data,
         "last_researched_at": company.last_researched_at,
         "prompt_version": company.prompt_version,
-        "facts": [_fact_json(f) for f in facts],
+        "facts": [fact_json(fact) for fact in facts],
         "signals": signals,
         "unverified_count": unverified or 0,
-        "pages": [{"url": p.url, "kind": p.kind, "fetched_at": p.fetched_at} for p in pages],
+        "pages": [{"url": page.url, "kind": page.kind, "fetched_at": page.fetched_at}
+            for page in pages],
         "suggested_contacts": [
-            {"role": c.role, "name": c.name, "public_url": c.public_url, "source_url": c.source_url}
-            for c in contacts
+            {
+                "role": contact.role,
+                "name": contact.name,
+                "public_url": contact.public_url,
+                "source_url": contact.source_url,
+            }
+            for contact in contacts
         ],
     }
 
@@ -218,7 +189,7 @@ async def _gather_pages(db, company: Company, app) -> list[Page]:
 
 def _render_pages(pages: list[Page]) -> str:
     return "\n\n".join(
-        f"=== PAGE {p.url} ===\n{p.text[:MAX_PAGE_CHARS_IN_PROMPT]}" for p in pages
+        f"=== PAGE {page.url} ===\n{page.text[:MAX_PAGE_CHARS_IN_PROMPT]}" for page in pages
     )
 
 
@@ -235,7 +206,7 @@ async def research_company(app, domain: str) -> Company:
             db.add(company)
             await db.flush()
         pages = await _gather_pages(db, company, app)
-        by_url = {p.url: p for p in pages}
+        by_url = {page.url: page for page in pages}
 
         raw: dict[str, Any] = {}
         prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
@@ -262,40 +233,36 @@ async def research_company(app, domain: str) -> Company:
         for item in raw.get("facts") or []:
             if not isinstance(item, dict):
                 continue
-            kind, value = _text(item.get("kind")), _text(item.get("value"))
-            url, evidence = _text(item.get("source_url")), _text(item.get("evidence"))
+            kind, value = clean_text(item.get("kind")), clean_text(item.get("value"))
+            url, evidence = clean_text(item.get("source_url")), clean_text(item.get("evidence"))
             page = by_url.get(url)
             # No source, no quote, or a source we never saved: not a usable Fact, not stored.
             if kind not in FACT_KINDS or not value or not evidence or page is None:
                 continue
             result = match_evidence(evidence, page.text, thresholds)
             verified += result.state == "verified"
-            db.add(
-                Fact(
-                    company_id=company.id,
-                    page_id=page.id,
-                    kind=kind,
-                    value=value,
-                    source_url=url,
-                    evidence=evidence,
-                    state=result.state,
-                    confidence=result.score,
-                    extracted_at=now,
-                )
+            await add_fact(
+                db,
+                company_id=company.id,
+                page=page,
+                kind=kind,
+                value=value,
+                evidence=evidence,
+                state=result.state,
+                confidence=result.score,
+                extracted_at=now,
             )
-
-        from scout.signals import store_signals
 
         await store_signals(db, company, raw.get("signals") or [], by_url, thresholds, now, settings)
 
         for item in raw.get("contacts") or []:
-            if not isinstance(item, dict) or not _text(item.get("role")):
+            if not isinstance(item, dict) or not clean_text(item.get("role")):
                 continue
-            name, url = _text(item.get("name")), _text(item.get("source_url"))
-            public_url = _text(item.get("public_url"))
+            name, url = clean_text(item.get("name")), clean_text(item.get("source_url"))
+            public_url = clean_text(item.get("public_url"))
             page = by_url.get(url)
             named = False
-            if name and page is not None and _text(item.get("evidence")):
+            if name and page is not None and clean_text(item.get("evidence")):
                 found = match_evidence(item["evidence"], page.text, thresholds)
                 named = found.state == "verified" and match_evidence(
                     name, page.text, thresholds
@@ -308,14 +275,14 @@ async def research_company(app, domain: str) -> Company:
             db.add(
                 SuggestedContact(
                     company_id=company.id,
-                    role=_text(item["role"])[:200],
+                    role=clean_text(item["role"])[:200],
                     name=name[:300] if named else None,
                     public_url=public_url if keep_url else None,
                     source_url=url if named else None,
                 )
             )
 
-        company.name = _text(raw.get("name")) or company.name
+        company.name = clean_text(raw.get("name")) or company.name
         company.low_data = verified < settings.low_data_min_facts
         company.prompt_version = f"{prompt.name}.v{prompt.version}"
         company.extract_model = model
@@ -336,7 +303,13 @@ async def create_company(
         raise HTTPException(status_code=422, detail="Enter a company domain such as acme.com")
     company = await research_company(request.app, domain)
     async with request.app.state.db() as db:
-        return await _company_json(db, await db.get(Company, company.id), False, request.app)
+        return await _company_json(
+            db,
+            await db.get(Company, company.id),
+            False,
+            request.app.state.deps.clock,
+            request.app.state.settings,
+        )
 
 
 @router.get("/{company_id}")
@@ -350,4 +323,10 @@ async def get_company(
         company = await db.get(Company, company_id)
         if company is None:
             raise HTTPException(status_code=404, detail="Company not found")
-        return await _company_json(db, company, include_unverified, request.app)
+        return await _company_json(
+            db,
+            company,
+            include_unverified,
+            request.app.state.deps.clock,
+            request.app.state.settings,
+        )

@@ -5,17 +5,19 @@ changes the recency label, never the Fact state. Verified Facts from other sourc
 the same event (same type, dates within a few days) are linked as corroborating Facts and raise
 the Signal's confidence."""
 
+import calendar
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Literal
 
-from sqlalchemy import Date, ForeignKey, String, func, select
+from sqlalchemy import Date, ForeignKey, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.config import Settings
 from scout.db import Base
 from scout.evidence import FactState, Thresholds, match_evidence
+from scout.facts import Fact, add_fact, clean_text, displayable_filters
 
 SIGNAL_TYPES = (
     "funding",
@@ -38,6 +40,12 @@ DEFAULT_FRESHNESS_DAYS = {
     "tech_change": 180,
     "award_event": 90,
 }
+# Strength rule (confidence comes from signal_confidence, with the default 0.9 single-source factor):
+#   strong   >= 0.9: one exact-quote verified source (1.0 * 0.9), or a fuzzy-verified quote
+#                    (score 0.9-0.99) plus at least one more distinct source;
+#   moderate >= 0.75: one fuzzy-verified source;
+#   weak     below that.
+# Strength is about evidence quality only; how recent the event is stays separate (`recency`).
 STRONG_CONFIDENCE = 0.9
 MODERATE_CONFIDENCE = 0.75
 
@@ -68,18 +76,18 @@ class SignalCorroboration(Base):
 
 
 def parse_date(raw: Any) -> date | None:
-    """'2025-12-15' or '2025-12' (first of the month); None for anything else."""
-    if not isinstance(raw, str):
-        return None
-    value = raw.strip()
-    if _YEAR_MONTH.match(value):
-        value += "-01"
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        return None
+    """'2025-12-15', or '2025-12' (the LAST day of the month: the exact day is unknown, and
+    assuming the latest keeps a mid-month event from being labelled stale early); else None."""
+    value = clean_text(raw)
     try:
-        return date.fromisoformat(value)
+        if _YEAR_MONTH.match(value):
+            year, month = int(value[:4]), int(value[5:])
+            return date(year, month, calendar.monthrange(year, month)[1])
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return date.fromisoformat(value)
     except ValueError:
-        return None
+        pass
+    return None
 
 
 def freshness_windows(settings: Settings) -> dict[str, int]:
@@ -111,99 +119,107 @@ class _Candidate:
     type: str
     summary: str
     occurred_on: date
-    url: str
-    evidence: str
     page: Any
+    evidence: str
     state: FactState
     score: float
+
+
+@dataclass
+class _Primary:
+    candidate: _Candidate
+    signal: Signal
+    source_urls: set[str] = field(default_factory=set)
+
+
+def _same_event(primary: _Primary, candidate: _Candidate, window_days: int) -> bool:
+    return (
+        primary.candidate.type == candidate.type
+        and primary.candidate.state == "verified"
+        and abs((primary.candidate.occurred_on - candidate.occurred_on).days) <= window_days
+    )
 
 
 async def store_signals(
     db, company, items: list, by_url: dict, thresholds: Thresholds, now: datetime, settings: Settings
 ) -> None:
     """Persist extracted signals (invalid ones dropped) and link corroborating Facts."""
-    from scout.companies import Fact
-
     candidates: list[_Candidate] = []
     for item in items:
         if not isinstance(item, dict):
             continue
-        sig_type = str(item.get("type") or "").strip()
-        summary = str(item.get("summary") or "").strip()
-        url = str(item.get("source_url") or "").strip()
-        evidence = str(item.get("evidence") or "").strip()
-        when = parse_date(item.get("date"))
-        page = by_url.get(url)
-        if sig_type not in SIGNAL_TYPES or not summary or not evidence or when is None or page is None:
+        signal_type = clean_text(item.get("type"))
+        summary = clean_text(item.get("summary"))
+        evidence = clean_text(item.get("evidence"))
+        occurred_on = parse_date(item.get("date"))
+        page = by_url.get(clean_text(item.get("source_url")))
+        if (
+            signal_type not in SIGNAL_TYPES
+            or not summary
+            or not evidence
+            or occurred_on is None
+            or page is None
+        ):
             continue
         result = match_evidence(evidence, page.text, thresholds)
         candidates.append(
-            _Candidate(sig_type, summary, when, url, evidence, page, result.state, result.score)
+            _Candidate(signal_type, summary, occurred_on, page, evidence, result.state, result.score)
         )
 
-    async def add_fact(c: _Candidate) -> Fact:
-        fact = Fact(
+    async def store_fact(candidate: _Candidate) -> Fact:
+        return await add_fact(
+            db,
             company_id=company.id,
-            page_id=c.page.id,
-            kind=c.type,
-            value=c.summary,
-            source_url=c.url,
-            evidence=c.evidence,
-            state=c.state,
-            confidence=c.score,
+            page=candidate.page,
+            kind=candidate.type,
+            value=candidate.summary,
+            evidence=candidate.evidence,
+            state=candidate.state,
+            confidence=candidate.score,
             extracted_at=now,
         )
-        db.add(fact)
-        await db.flush()
-        return fact
 
     # Verified reports first, so a verified report is always a primary that others can corroborate.
-    primaries: list[tuple[_Candidate, Signal, set[str]]] = []
-    for c in sorted(candidates, key=lambda c: c.state != "verified"):
-        if c.state == "verified":
-            same_event = next(
+    primaries: list[_Primary] = []
+    for candidate in sorted(candidates, key=lambda c: c.state != "verified"):
+        if candidate.state == "verified":
+            primary = next(
                 (
                     p
                     for p in primaries
-                    if p[0].type == c.type
-                    and p[0].state == "verified"
-                    and abs((p[0].occurred_on - c.occurred_on).days)
-                    <= settings.signal_corroboration_window_days
+                    if _same_event(p, candidate, settings.signal_corroboration_window_days)
                 ),
                 None,
             )
-            if same_event is not None:
-                _, signal, sources = same_event
-                if c.url in sources:
+            if primary is not None:
+                if candidate.page.url in primary.source_urls:
                     continue  # the same source twice is not corroboration
-                fact = await add_fact(c)
-                db.add(SignalCorroboration(signal_id=signal.id, fact_id=fact.id))
-                sources.add(c.url)
+                fact = await store_fact(candidate)
+                db.add(SignalCorroboration(signal_id=primary.signal.id, fact_id=fact.id))
+                primary.source_urls.add(candidate.page.url)
                 continue
-        fact = await add_fact(c)
+        fact = await store_fact(candidate)
         signal = Signal(
-            company_id=company.id, fact_id=fact.id, type=c.type, occurred_on=c.occurred_on
+            company_id=company.id,
+            fact_id=fact.id,
+            type=candidate.type,
+            occurred_on=candidate.occurred_on,
         )
         db.add(signal)
         await db.flush()
-        primaries.append((c, signal, {c.url}))
+        primaries.append(_Primary(candidate, signal, {candidate.page.url}))
 
 
 async def signals_json(
     db, company, include_unverified: bool, now: datetime, settings: Settings
 ) -> list[dict]:
-    from scout.companies import Fact
-
-    shown = ["verified", "unverified"] if include_unverified else ["verified"]
     windows = freshness_windows(settings)
     rows = await db.execute(
         select(Signal, Fact)
         .join(Fact, Fact.id == Signal.fact_id)
         .where(
             Signal.company_id == company.id,
-            Fact.state.in_(shown),
-            func.length(Fact.source_url) > 0,
-            func.length(Fact.evidence) > 0,
+            *displayable_filters(include_unverified),
         )
         .order_by(Signal.occurred_on.desc(), Signal.id)
     )

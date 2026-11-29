@@ -45,6 +45,6 @@ class Settings(BaseSettings):
     # (a single source is discounted; each corroborating source closes this share of the
     # remaining gap), and how close two dated reports must be to describe the same event.
     signal_freshness_days: dict[str, int] = {}
-    signal_single_source_factor: float = 0.8
+    signal_single_source_factor: float = 0.9
     signal_corroboration_gap_factor: float = 0.5
     signal_corroboration_window_days: int = 7
