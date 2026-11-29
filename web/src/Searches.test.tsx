@@ -1,0 +1,92 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { Searches } from "./Searches";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+class FakeEventSource {
+  static last: FakeEventSource | null = null;
+  listeners: Record<string, ((e: MessageEvent) => void)[]> = {};
+  closed = false;
+  constructor(public url: string) {
+    FakeEventSource.last = this;
+  }
+  addEventListener(name: string, fn: (e: MessageEvent) => void) {
+    (this.listeners[name] ??= []).push(fn);
+  }
+  close() {
+    this.closed = true;
+  }
+  emit(name: string, data: unknown) {
+    act(() => this.listeners[name]?.forEach((fn) => fn({ data: JSON.stringify(data) } as MessageEvent)));
+  }
+}
+
+const match = (over: Record<string, unknown> = {}) => ({
+  id: 1,
+  company_id: 5,
+  domain: "acme.example",
+  name: null,
+  low_data: false,
+  status: "pending",
+  error: null,
+  ...over,
+});
+
+function stubApi(searchStatus = "running") {
+  const requests: { method: string; url: string; body?: any }[] = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      requests.push({ method, url, body: init?.body ? JSON.parse(init.body as string) : undefined });
+      if (url === "/api/v1/icps") return { ok: true, status: 200, json: async () => [{ id: 3, name: "DACH fintech" }] };
+      if (url === "/api/v1/searches" && method === "POST")
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({ id: 9, query: "fintechs", status: searchStatus, error: null, matches: [match()] }),
+        };
+      throw new Error(`unexpected request ${method} ${url}`);
+    }),
+  );
+  return requests;
+}
+
+test("a search starts from a plain-English query and matches fill in live", async () => {
+  const requests = stubApi();
+  render(<Searches />);
+
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+  expect(await screen.findByText("acme.example")).toBeTruthy();
+  expect(requests.find((r) => r.method === "POST")?.body).toEqual({ count: 20, query: "fintechs" });
+  const stream = FakeEventSource.last!;
+  expect(stream.url).toBe("/api/v1/searches/9/events");
+
+  stream.emit("match", match({ status: "done", name: "Acme" }));
+  expect(await screen.findByText("Acme")).toBeTruthy();
+  expect(screen.getByText("Researched")).toBeTruthy();
+
+  stream.emit("match", match({ id: 2, domain: "beta.example", status: "failed", error: "Research failed for this Company." }));
+  stream.emit("done", { status: "completed", error: null });
+  expect(await screen.findByText("Done: 1 researched, 1 failed.")).toBeTruthy();
+  expect(screen.getByText("Research failed for this Company.")).toBeTruthy();
+  expect(stream.closed).toBe(true);
+});
+
+test("a search can start from a saved ICP", async () => {
+  const requests = stubApi();
+  render(<Searches />);
+
+  fireEvent.change(await screen.findByLabelText("Or use an ICP"), { target: { value: "3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+  await screen.findByText("acme.example");
+  expect(requests.find((r) => r.method === "POST")?.body).toEqual({ count: 20, icp_id: 3 });
+});

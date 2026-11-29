@@ -29,6 +29,21 @@ class Settings(BaseSettings):
     # LLM model per pipeline stage (SCOUT_LLM_MODEL_<STAGE>).
     llm_model_icp_parse: str = "claude-haiku-5-5"
     llm_model_company_extract: str = "claude-sonnet-5-5"
+    llm_model_query_plan: str = "claude-haiku-5-5"
+    # Discovery. Tavily is the default SearchProvider (plain TAVILY_API_KEY). Exa is the
+    # fallback on rate-limit/quota errors but is OFF unless SCOUT_EXA_ENABLED=true: confirm
+    # Exa's terms allow storing results before turning it on (EXA_API_KEY).
+    tavily_api_key: str | None = Field(default=None, validation_alias="TAVILY_API_KEY")
+    exa_api_key: str | None = Field(default=None, validation_alias="EXA_API_KEY")
+    exa_enabled: bool = False
+    # Searches: Companies researched at once, results asked of the provider per query, and
+    # the Match count a Search may ask for (default and ceiling).
+    research_concurrency: int = 5
+    search_results_per_query: int = 10
+    search_default_count: int = 20
+    search_max_count: int = 100
+    # SSE: seconds between database checks while streaming a Search's progress.
+    search_events_poll_seconds: float = 0.5
     # Evidence matching: similarity >= verified -> verified; >= unverified -> unverified; else rejected.
     evidence_verified_threshold: float = 0.90
     evidence_unverified_threshold: float = 0.75
