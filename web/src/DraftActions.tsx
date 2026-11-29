@@ -15,7 +15,7 @@ async function errorDetail(r: Response) {
 }
 
 /** What the user pastes into their mail client. */
-export const emailText = (d: Draft) => `Subject: ${d.subject}\n\n${d.body}`;
+export const emailText = (d: Draft) => (d.copy_only ? d.body : `Subject: ${d.subject}\n\n${d.body}`);
 
 /**
  * Approve or reject one Draft version, then copy it and mark the Account contacted once approved.

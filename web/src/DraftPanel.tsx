@@ -15,6 +15,10 @@ export type Draft = {
   company_name?: string;
   account_status?: string;
   id: number;
+  kind?: string;
+  copy_only?: boolean;
+  sequence_id?: number | null;
+  step_day?: number | null;
   contact_role: string;
   version: number;
   tone: string | null;
@@ -75,7 +79,7 @@ const post = (payload?: unknown): RequestInit => ({
 });
 
 /** One Draft at its current version: highlighted claims, inline edit, tones, history, subject ideas. */
-function DraftCard({
+export function DraftCard({
   companyId,
   draft,
   onChange,
@@ -142,6 +146,7 @@ function DraftCard({
     );
 
   const flagged = draft.claim_check.claims.filter((c) => !c.mapped).length;
+  const copyOnly = draft.copy_only === true;
   const changed = subject.trim() !== draft.subject || body.trim() !== draft.body;
 
   return (
@@ -150,17 +155,21 @@ function DraftCard({
         <Badge>{draft.contact_role}</Badge>
         <Badge>Version {draft.version}</Badge>
         {draft.tone && <Badge>{cap(draft.tone)} tone</Badge>}
+        {draft.step_day != null && <Badge>Day {draft.step_day}</Badge>}
+        {copyOnly && <Badge>Copy only</Badge>}
       </div>
       {editing ? (
         <div className="flex flex-col gap-2">
-          <Field label="Subject">
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </Field>
+          {!copyOnly && (
+            <Field label="Subject">
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
+            </Field>
+          )}
           <Field label="Body">
             <Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
           </Field>
           <div className="flex gap-2">
-            <Button disabled={busy || !subject.trim() || !body.trim() || !changed} onClick={save}>
+            <Button disabled={busy || (!copyOnly && !subject.trim()) || !body.trim() || !changed} onClick={save}>
               Save new version
             </Button>
             <Button
@@ -177,7 +186,7 @@ function DraftCard({
         </div>
       ) : (
         <>
-          <span className="text-sm font-medium">{draft.subject}</span>
+          {!copyOnly && <span className="text-sm font-medium">{draft.subject}</span>}
           <Highlighted draft={draft} />
           {flagged > 0 ? (
             <p className="text-sm text-amber-800">
@@ -217,17 +226,19 @@ function DraftCard({
         >
           Generate variants
         </Button>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() =>
-            call<{ subjects: string[] }>("/subjects", post(), "Could not suggest subjects; try again", (j) =>
-              setIdeas(j.subjects),
-            )
-          }
-        >
-          Suggest subjects
-        </Button>
+        {!copyOnly && (
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              call<{ subjects: string[] }>("/subjects", post(), "Could not suggest subjects; try again", (j) =>
+                setIdeas(j.subjects),
+              )
+            }
+          >
+            Suggest subjects
+          </Button>
+        )}
         <Button
           variant="ghost"
           disabled={busy}
@@ -272,9 +283,68 @@ function DraftCard({
   );
 }
 
-/** Generate a first-email Draft for an Account, then edit, retone, regenerate and compare Variants. */
+type Sequence = { id: number; company_id: number; contact_role: string; drafts: Draft[] };
+
+/** A Sequence: its steps in day order, approved together at the versions shown. */
+function SequenceCard({
+  companyId,
+  sequence,
+  onChange,
+  onVariants,
+}: {
+  companyId: number;
+  sequence: Sequence;
+  onChange: (id: number, draft: Draft) => void;
+  onVariants: (d: Draft[]) => void;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const pending = sequence.drafts.every((d) => (d.status ?? "pending") === "pending");
+
+  async function approve() {
+    setBusy(true);
+    try {
+      const versions = Object.fromEntries(sequence.drafts.map((d) => [String(d.id), d.version]));
+      const r = await fetch(`/api/v1/accounts/${companyId}/sequences/${sequence.id}/approve`, post({ versions }));
+      if (!r.ok) {
+        toast.error((await errorDetail(r)) ?? "Could not approve the sequence; try again");
+        return;
+      }
+      const done = (await r.json()) as Sequence;
+      done.drafts.forEach((d) => onChange(sequence.id, { ...sequence.drafts.find((x) => x.id === d.id), ...d }));
+      toast.success("Sequence approved: every step is approved at the version shown");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-line p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-sm font-bold">Sequence for {sequence.contact_role}</h4>
+        {pending && (
+          <Button disabled={busy} onClick={approve}>
+            Approve sequence
+          </Button>
+        )}
+      </div>
+      {sequence.drafts.map((d) => (
+        <DraftCard
+          key={d.id}
+          companyId={companyId}
+          draft={d}
+          onChange={(n) => onChange(sequence.id, n)}
+          onVariants={onVariants}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Generate first emails, Sequences and LinkedIn notes for an Account, then edit, retone and approve them. */
 export function DraftPanel({ companyId }: { companyId: number }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [sequences, setSequences] = useState<Sequence[]>([]);
   const [role, setRole] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -283,49 +353,88 @@ export function DraftPanel({ companyId }: { companyId: number }) {
     let live = true;
     fetch(base(companyId))
       .then((r) => (r.ok ? (r.json() as Promise<Draft[]>) : []))
-      .then((d) => live && setDrafts((cur) => (cur.length ? cur : d))) // never clobber a fresh draft
+      .then((d) => live && setDrafts((cur) => (cur.length ? cur : d.filter((x) => x.sequence_id == null)))) // never clobber a fresh draft
+      .catch(() => {});
+    fetch(`/api/v1/accounts/${companyId}/sequences`)
+      .then((r) => (r.ok ? (r.json() as Promise<Sequence[]>) : []))
+      .then((s) => live && setSequences((cur) => (cur.length ? cur : s.filter((x) => Array.isArray(x.drafts)))))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [companyId]);
 
-  async function generate() {
+  /** POST to a generator; `done` gets the JSON on success, otherwise the server's reason is toasted. */
+  async function generate<T>(path: string, fallback: string, done: (j: T) => void) {
     setBusy(true);
     try {
-      const r = await fetch(base(companyId), post({ contact_role: role.trim() }));
+      const r = await fetch(`/api/v1/accounts/${companyId}/${path}`, post({ contact_role: role.trim() }));
       if (!r.ok) {
-        toast.error((await errorDetail(r)) ?? "Could not write the draft; try again");
+        toast.error((await errorDetail(r)) ?? fallback);
         return;
       }
-      const draft = (await r.json()) as Draft;
-      setDrafts((d) => [draft, ...d]);
-      toast.success("Draft written");
+      done((await r.json()) as T);
     } finally {
       setBusy(false);
     }
   }
 
+  const changeDraft = (n: Draft) => setDrafts((all) => all.map((x) => (x.id === n.id ? n : x)));
+  const changeStep = (sequenceId: number, n: Draft) =>
+    setSequences((all) =>
+      all.map((s) => (s.id === sequenceId ? { ...s, drafts: s.drafts.map((x) => (x.id === n.id ? n : x)) } : s)),
+    );
+  const addVariants = (vs: Draft[]) => setDrafts((all) => [...vs, ...all]);
+
   return (
     <Card>
-      <h3 className="mb-3 text-base font-bold">First email</h3>
+      <h3 className="mb-3 text-base font-bold">Outreach</h3>
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <Field label="Contact role">
           <Input value={role} placeholder="e.g. CFO" onChange={(e) => setRole(e.target.value)} />
         </Field>
-        <Button disabled={busy || !role.trim()} onClick={generate}>
+        <Button
+          disabled={busy || !role.trim()}
+          onClick={() =>
+            generate<Draft>("drafts", "Could not write the draft; try again", (d) => {
+              setDrafts((all) => [d, ...all]);
+              toast.success("Draft written");
+            })
+          }
+        >
           Generate first email
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy || !role.trim()}
+          onClick={() =>
+            generate<Sequence>("sequences", "Could not write the sequence; try again", (s) => {
+              setSequences((all) => [s, ...all]);
+              toast.success("Sequence written");
+            })
+          }
+        >
+          Generate sequence
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy || !role.trim()}
+          onClick={() =>
+            generate<Draft>("linkedin-notes", "Could not write the note; try again", (d) => {
+              setDrafts((all) => [d, ...all]);
+              toast.success("LinkedIn note written");
+            })
+          }
+        >
+          Generate LinkedIn note
         </Button>
       </div>
       <div className="flex flex-col gap-3">
+        {sequences.map((s) => (
+          <SequenceCard key={s.id} companyId={companyId} sequence={s} onChange={changeStep} onVariants={addVariants} />
+        ))}
         {drafts.map((d) => (
-          <DraftCard
-            key={d.id}
-            companyId={companyId}
-            draft={d}
-            onChange={(n) => setDrafts((all) => all.map((x) => (x.id === n.id ? n : x)))}
-            onVariants={(vs) => setDrafts((all) => [...vs, ...all])}
-          />
+          <DraftCard key={d.id} companyId={companyId} draft={d} onChange={changeDraft} onVariants={addVariants} />
         ))}
       </div>
     </Card>
