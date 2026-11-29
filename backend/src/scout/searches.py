@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Mapped, mapped_column
 
+from scout.accounts import exclusions_for
 from scout.auth import current_user
 from scout.companies import Company, normalize_domain, research_company
 from scout.db import Base, User
@@ -139,8 +140,9 @@ async def _plan(app, search: Search, filters: str) -> list[str]:
     return queries[:MAX_PLANNED_QUERIES]
 
 
-async def _discover(app, queries: list[str], count: int) -> list[str]:
-    """Candidate domains in query order, deduped by normalized domain, at most `count`."""
+async def _discover(app, queries: list[str], count: int, user_id: int) -> list[str]:
+    """Candidate domains in query order, deduped by normalized domain, silently minus this
+    user's Exclusions, at most `count`."""
     deps, settings = app.state.deps, app.state.settings
     answers = await asyncio.gather(
         *(deps.search.search(q, settings.search_results_per_query) for q in queries),
@@ -159,7 +161,9 @@ async def _discover(app, queries: list[str], count: int) -> list[str]:
             domain = normalize_domain(str(result.get("url", "")))
             if domain and domain not in domains:
                 domains.append(domain)
-    return domains[:count]
+    async with app.state.db() as db:
+        excluded = await exclusions_for(db, user_id, domains)
+    return [d for d in domains if d not in excluded][:count]
 
 
 async def _set_match(app, match_id: int, status: str, error: str | None = None) -> None:
@@ -206,7 +210,7 @@ async def run_search(ctx: dict[str, Any], search_id: int) -> None:
                 raise LlmError("The planner returned no search queries; try rephrasing.")
             search.planned_queries = queries
             await db.commit()
-            domains = await _discover(app, queries, search.count)
+            domains = await _discover(app, queries, search.count, search.user_id)
         except (LlmError, SearchNotConfigured) as exc:
             await _fail(db, search, str(exc), deps.clock.now())
             return
