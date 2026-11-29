@@ -40,3 +40,11 @@ class Settings(BaseSettings):
     # Polite crawling: identifiable User-Agent and minimum seconds between requests to one domain.
     fetch_user_agent: str = "ScoutBot/1.0 (+https://github.com/Abilash-3704/ScoutAI)"
     fetch_delay_seconds: float = 2.0
+    # Signals: days a Signal of each type stays "recent" (overrides merge over the defaults in
+    # scout.signals, e.g. SCOUT_SIGNAL_FRESHNESS_DAYS='{"funding": 120}'), Signal confidence
+    # (a single source is discounted; each corroborating source closes this share of the
+    # remaining gap), and how close two dated reports must be to describe the same event.
+    signal_freshness_days: dict[str, int] = {}
+    signal_single_source_factor: float = 0.8
+    signal_corroboration_gap_factor: float = 0.5
+    signal_corroboration_window_days: int = 7

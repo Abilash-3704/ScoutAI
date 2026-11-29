@@ -139,12 +139,18 @@ def _fact_json(f: Fact) -> dict:
     }
 
 
-async def _company_json(db, company: Company, include_unverified: bool) -> dict:
+async def _company_json(db, company: Company, include_unverified: bool, app) -> dict:
+    from scout.signals import signals_json
+
     shown = ["verified", "unverified"] if include_unverified else ["verified"]
+    signals = await signals_json(
+        db, company, include_unverified, app.state.deps.clock.now(), app.state.settings
+    )
     facts = await db.scalars(
         select(Fact)
         .where(
             Fact.company_id == company.id,
+            Fact.kind.in_(FACT_KINDS),  # Signal Facts are shown as Signals
             Fact.state.in_(shown),
             # Defence in depth: a Fact without a source and a quote is never displayed.
             func.length(Fact.source_url) > 0,
@@ -154,7 +160,9 @@ async def _company_json(db, company: Company, include_unverified: bool) -> dict:
     )
     unverified = await db.scalar(
         select(func.count()).select_from(Fact).where(
-            Fact.company_id == company.id, Fact.state == "unverified"
+            Fact.company_id == company.id,
+            Fact.kind.in_(FACT_KINDS),
+            Fact.state == "unverified",
         )
     )
     pages = await db.scalars(select(Page).where(Page.company_id == company.id).order_by(Page.id))
@@ -171,6 +179,7 @@ async def _company_json(db, company: Company, include_unverified: bool) -> dict:
         "last_researched_at": company.last_researched_at,
         "prompt_version": company.prompt_version,
         "facts": [_fact_json(f) for f in facts],
+        "signals": signals,
         "unverified_count": unverified or 0,
         "pages": [{"url": p.url, "kind": p.kind, "fetched_at": p.fetched_at} for p in pages],
         "suggested_contacts": [
@@ -275,6 +284,10 @@ async def research_company(app, domain: str) -> Company:
                 )
             )
 
+        from scout.signals import store_signals
+
+        await store_signals(db, company, raw.get("signals") or [], by_url, thresholds, now, settings)
+
         for item in raw.get("contacts") or []:
             if not isinstance(item, dict) or not _text(item.get("role")):
                 continue
@@ -323,7 +336,7 @@ async def create_company(
         raise HTTPException(status_code=422, detail="Enter a company domain such as acme.com")
     company = await research_company(request.app, domain)
     async with request.app.state.db() as db:
-        return await _company_json(db, await db.get(Company, company.id), False)
+        return await _company_json(db, await db.get(Company, company.id), False, request.app)
 
 
 @router.get("/{company_id}")
@@ -337,4 +350,4 @@ async def get_company(
         company = await db.get(Company, company_id)
         if company is None:
             raise HTTPException(status_code=404, detail="Company not found")
-        return await _company_json(db, company, include_unverified)
+        return await _company_json(db, company, include_unverified, request.app)

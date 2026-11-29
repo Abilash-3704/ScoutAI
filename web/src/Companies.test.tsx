@@ -25,6 +25,7 @@ const company = (over: Record<string, unknown> = {}) => ({
   low_data: false,
   last_researched_at: "2026-01-01T00:00:00Z",
   facts: [fact()],
+  signals: [],
   unverified_count: 1,
   pages: [],
   suggested_contacts: [],
@@ -121,6 +122,68 @@ test("suggested contacts show a name and link only when one was found", async ()
   const jane = screen.getByRole("link", { name: "Jane Doe" }) as HTMLAnchorElement;
   expect(jane.href).toBe("https://acme.example/team#jane");
   expect(screen.getByText("CEO")).toBeTruthy();
+});
+
+const signal = (over: Record<string, unknown> = {}) => ({
+  id: 1,
+  type: "funding",
+  summary: "Series A of $10M",
+  occurred_on: "2025-12-15",
+  source_url: "https://acme.example/blog",
+  evidence: "Acme raised a $10M Series A",
+  state: "verified",
+  confidence: 0.9,
+  strength: "strong",
+  recency: "recent",
+  corroborations: [],
+  ...over,
+});
+
+test("signals show a timeline with date, strength, recency, quote and source links", async () => {
+  stubApi(
+    company({
+      signals: [
+        signal({
+          corroborations: [
+            { fact_id: 9, source_url: "https://acme.example/press", evidence: "Acme closes Series A", confidence: 1 },
+          ],
+        }),
+        signal({
+          id: 2,
+          type: "hiring",
+          summary: "Hiring engineers",
+          occurred_on: "2025-01-02",
+          strength: "moderate",
+          recency: "stale",
+          evidence: "We are hiring engineers",
+          source_url: "https://acme.example/careers",
+        }),
+      ],
+    }),
+  );
+  render(<Companies />);
+  await research();
+
+  expect(await screen.findByText("Series A of $10M")).toBeTruthy();
+  expect(screen.getByText("Funding")).toBeTruthy();
+  expect(screen.getByText("2025-12-15")).toBeTruthy();
+  expect(screen.getByText("strong")).toBeTruthy();
+  expect(screen.getByText("recent")).toBeTruthy();
+  expect(screen.getByText("moderate")).toBeTruthy();
+  expect(screen.getByText("stale")).toBeTruthy();
+  expect(screen.getByText(/Acme raised a \$10M Series A/)).toBeTruthy();
+  const blog = screen.getByRole("link", { name: "https://acme.example/blog" }) as HTMLAnchorElement;
+  expect(blog.href).toBe("https://acme.example/blog");
+  expect(screen.getByText("Also reported by")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "https://acme.example/press" })).toBeTruthy();
+});
+
+test("without signals the timeline says so", async () => {
+  stubApi(company());
+  render(<Companies />);
+  await research();
+
+  expect(await screen.findByText("No verified signals yet.")).toBeTruthy();
 });
 
 test("a research error is shown", async () => {

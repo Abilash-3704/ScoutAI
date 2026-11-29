@@ -11,6 +11,30 @@ type Fact = {
   state: "verified" | "unverified";
 };
 
+type Signal = {
+  id: number;
+  type: string;
+  summary: string;
+  occurred_on: string;
+  source_url: string;
+  evidence: string;
+  state: "verified" | "unverified";
+  strength: "strong" | "moderate" | "weak";
+  recency: "recent" | "stale";
+  corroborations: { fact_id: number; source_url: string; evidence: string }[];
+};
+
+const SIGNAL_LABELS: Record<string, string> = {
+  funding: "Funding",
+  hiring: "Hiring",
+  launch: "Launch",
+  leadership_change: "Leadership change",
+  expansion: "Expansion",
+  partnership: "Partnership",
+  tech_change: "Tech change",
+  award_event: "Award / event",
+};
+
 type Contact = { role: string; name: string | null; public_url: string | null; source_url: string | null };
 
 type Company = {
@@ -19,6 +43,7 @@ type Company = {
   name: string | null;
   low_data: boolean;
   facts: Fact[];
+  signals: Signal[];
   unverified_count: number;
   suggested_contacts: Contact[];
 };
@@ -56,6 +81,52 @@ function FactRow({ fact }: { fact: Fact }) {
       >
         {fact.source_url}
       </a>
+    </li>
+  );
+}
+
+function SourceLink({ url }: { url: string }) {
+  return (
+    <a
+      className="inline-block break-all text-xs text-ink-soft underline"
+      href={safeHref(url)}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {url}
+    </a>
+  );
+}
+
+function SignalRow({ signal }: { signal: Signal }) {
+  return (
+    <li className="border-b border-line py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-ink-soft">{signal.occurred_on}</span>
+        <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">
+          {SIGNAL_LABELS[signal.type] ?? signal.type}
+        </span>
+        <Badge>{signal.strength}</Badge>
+        <Badge>{signal.recency}</Badge>
+        {signal.state === "unverified" && <Badge>unverified</Badge>}
+      </div>
+      <p className="mt-0.5 text-sm font-medium">{signal.summary}</p>
+      <blockquote className="mt-1 border-l-2 border-line pl-3 text-sm text-ink-soft">
+        &ldquo;{signal.evidence}&rdquo;
+      </blockquote>
+      <SourceLink url={signal.source_url} />
+      {signal.corroborations.length > 0 && (
+        <div className="mt-1 text-xs text-ink-soft">
+          <span>Also reported by</span>
+          <ul>
+            {signal.corroborations.map((c) => (
+              <li key={c.fact_id}>
+                <SourceLink url={c.source_url} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </li>
   );
 }
@@ -139,6 +210,18 @@ export function Companies() {
               <ul>
                 {company.facts.map((f) => (
                   <FactRow key={f.id} fact={f} />
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card>
+            <h3 className="mb-2 text-base font-bold">Signals</h3>
+            {company.signals.length === 0 ? (
+              <p className="text-sm text-ink-soft">No verified signals yet.</p>
+            ) : (
+              <ul>
+                {company.signals.map((s) => (
+                  <SignalRow key={s.id} signal={s} />
                 ))}
               </ul>
             )}
