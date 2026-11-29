@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 
 import { AccountPanel } from "./AccountPanel";
+import { DraftPanel } from "./DraftPanel";
 import { useToast } from "./Toast";
 import { Badge, Button, Card, Field, Input, PageHeader } from "./ui";
 
@@ -262,6 +263,7 @@ export function Companies() {
             </Card>
           )}
           <AccountPanel companyId={company.id} />
+          <DraftPanel companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-base font-bold">Profile</h3>

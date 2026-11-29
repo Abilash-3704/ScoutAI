@@ -58,6 +58,14 @@ _Avoid_: Flag, correction
 One piece of outreach text for one Account and contact role, such as a first email, a follow-up or a LinkedIn note. Has a version history; every edit or regeneration is a new version.
 _Avoid_: Email, message, template
 
+**Claim**:
+A factual statement inside a Draft (about the Company or the seller). Each Claim is mapped to a verified Fact (or to the seller profile) or is unmapped.
+_Avoid_: Statement, assertion
+
+**Claim check**:
+The pass over a Draft that extracts its Claims and maps each to a verified Fact. Unmapped Claims are rewritten once, then flagged. See `docs/adr/0003-claim-checker.md`.
+_Avoid_: Fact check, validation
+
 **Variant**:
 An alternative Draft for the same slot. Approving one closes its siblings.
 _Avoid_: Option, alternative
