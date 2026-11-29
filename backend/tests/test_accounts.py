@@ -112,7 +112,7 @@ async def test_dismissed_contacted_and_approved_companies_never_appear_in_a_sear
         ids[d] = (await client.post("/api/v1/companies", json={"domain": d})).json()["id"]
     await client.post(account_url(ids[dismissed]) + "/dismiss", json={"reason": "bad_timing"})
     await client.patch(account_url(ids[contacted]), json={"status": "contacted"})
-    await client.patch(account_url(ids[approved]), json={"status": "approved"})
+    await client.patch(account_url(ids[approved]), json={"status": "contacted"})
 
     found = await found_domains(client, fakes, [dismissed, keep, contacted, approved])
 
@@ -206,3 +206,37 @@ async def test_dismissing_as_competitor_or_existing_customer_excludes_the_domain
     assert sorted((e["kind"], e["value"]) for e in entries) == sorted(
         [("domain", comp), ("domain", cust)]
     )
+
+
+async def test_undoing_a_competitor_dismissal_removes_the_exclusion_it_added(client, fakes):
+    await signup(client)
+    comp_id, comp = await make_company(client, fakes)
+    await client.post(account_url(comp_id) + "/dismiss", json={"reason": "competitor"})
+    assert [e["value"] for e in (await client.get("/api/v1/exclusions")).json()] == [comp]
+
+    await client.patch(account_url(comp_id), json={"status": "reviewing"})
+
+    assert (await client.get("/api/v1/exclusions")).json() == []
+
+
+async def test_undoing_a_dismissal_keeps_an_exclusion_the_user_had_added_themselves(client, fakes):
+    await signup(client)
+    comp_id, comp = await make_company(client, fakes)
+    await client.post("/api/v1/exclusions", json={"kind": "domain", "value": comp})
+    await client.post(account_url(comp_id) + "/dismiss", json={"reason": "competitor"})
+
+    await client.patch(account_url(comp_id), json={"status": "reviewing"})
+
+    assert [e["value"] for e in (await client.get("/api/v1/exclusions")).json()] == [comp]
+
+
+async def test_approved_cannot_be_set_directly_but_contacted_can(client, fakes):
+    await signup(client)
+    company_id, _ = await make_company(client, fakes)
+
+    refused = await client.patch(account_url(company_id), json={"status": "approved"})
+    contacted = await client.patch(account_url(company_id), json={"status": "contacted"})
+
+    assert refused.status_code == 422
+    assert contacted.status_code == 200
+    assert contacted.json()["status"] == "contacted"
