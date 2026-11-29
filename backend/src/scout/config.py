@@ -1,0 +1,50 @@
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration, read from environment variables (SCOUT_ prefix)."""
+
+    model_config = SettingsConfigDict(env_prefix="SCOUT_")
+
+    database_url: str = "postgresql+psycopg://scout:scout@localhost:5432/scout"
+    redis_url: str = "redis://localhost:6379/0"
+    run_migrations: bool = True
+    # Cookie `Secure` flag. Enable when serving over HTTPS.
+    cookie_secure: bool = False
+    # "Remember me" session lifetime.
+    remember_me_days: int = 30
+    # Server-side lifetime of a non-remembered session (its cookie ends with the browser).
+    session_hours: int = 12
+    # Versioned prompt files. Defaults to the repo's `prompts/` (or /app/prompts in the image).
+    prompts_dir: Path = next(
+        (p for p in (Path(__file__).resolve().parents[3] / "prompts", Path("/app/prompts")) if p.is_dir()),
+        Path("prompts"),
+    )
+    # Anthropic API key (plain ANTHROPIC_API_KEY, no SCOUT_ prefix). Unset = ICP creation
+    # returns a 503 telling the user to configure it.
+    anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    # LLM model per pipeline stage (SCOUT_LLM_MODEL_<STAGE>).
+    llm_model_icp_parse: str = "claude-haiku-5-5"
+    llm_model_company_extract: str = "claude-sonnet-5-5"
+    # Evidence matching: similarity >= verified -> verified; >= unverified -> unverified; else rejected.
+    evidence_verified_threshold: float = 0.90
+    evidence_unverified_threshold: float = 0.75
+    # Research: pages fetched per Company, how long a fetched page is reused, and how few
+    # verified Facts make a Company "low data".
+    max_pages_per_company: int = 8
+    page_cache_days: int = 7
+    low_data_min_facts: int = 3
+    # Polite crawling: identifiable User-Agent and minimum seconds between requests to one domain.
+    fetch_user_agent: str = "ScoutBot/1.0 (+https://github.com/Abilash-3704/ScoutAI)"
+    fetch_delay_seconds: float = 2.0
+    # Signals: days a Signal of each type stays "recent" (overrides merge over the defaults in
+    # scout.signals, e.g. SCOUT_SIGNAL_FRESHNESS_DAYS='{"funding": 120}'), Signal confidence
+    # (a single source is discounted; each corroborating source closes this share of the
+    # remaining gap), and how close two dated reports must be to describe the same event.
+    signal_freshness_days: dict[str, int] = {}
+    signal_single_source_factor: float = 0.9
+    signal_corroboration_gap_factor: float = 0.5
+    signal_corroboration_window_days: int = 7
