@@ -42,5 +42,7 @@ app = create_app(
         crm=_NotConfigured("CrmConnector"),
         clock=_SystemClock(),
         queue=ArqJobQueue(settings.redis_url),
+        jobboards=_NotConfigured("JobBoard"),
+        github=_NotConfigured("GitHub"),
     ),
 )

@@ -48,3 +48,5 @@ class Settings(BaseSettings):
     signal_single_source_factor: float = 0.9
     signal_corroboration_gap_factor: float = 0.5
     signal_corroboration_window_days: int = 7
+    # Hiring: most open roles stored per Company (the rest are counted in the hiring Signal).
+    max_open_roles: int = 50
