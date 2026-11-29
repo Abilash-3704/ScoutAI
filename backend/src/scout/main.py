@@ -9,6 +9,8 @@ from scout.app import create_app
 from scout.config import Settings
 from scout.deps import Dependencies
 from scout.fetching import PoliteFetcher
+from scout.github import HttpGitHub
+from scout.jobboards import HttpJobBoard
 from scout.jobs import ArqJobQueue
 from scout.llm import build_llm
 
@@ -42,5 +44,7 @@ app = create_app(
         crm=_NotConfigured("CrmConnector"),
         clock=_SystemClock(),
         queue=ArqJobQueue(settings.redis_url),
+        jobboards=HttpJobBoard(httpx.AsyncClient(timeout=15)),
+        github=HttpGitHub(httpx.AsyncClient(timeout=15), settings.github_token),
     ),
 )

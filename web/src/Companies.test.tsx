@@ -26,6 +26,8 @@ const company = (over: Record<string, unknown> = {}) => ({
   last_researched_at: "2026-01-01T00:00:00Z",
   facts: [fact()],
   signals: [],
+  open_roles: [],
+  tech_stack: [],
   unverified_count: 1,
   pages: [],
   suggested_contacts: [],
@@ -195,4 +197,57 @@ test("a research error is shown", async () => {
   await research();
 
   expect((await screen.findByRole("alert")).textContent).toContain("No language model is configured.");
+});
+
+test("open roles and tech stack are shown with their sources", async () => {
+  stubApi(
+    company({
+      open_roles: [
+        {
+          id: 11,
+          title: "Senior Backend Engineer",
+          location: "Berlin",
+          posting_url: "https://boards.greenhouse.io/acme/jobs/1",
+          source_url: "https://boards.greenhouse.io/acme",
+          evidence: "Senior Backend Engineer \u2014 Berlin \u2014 https://boards.greenhouse.io/acme/jobs/1",
+          state: "verified",
+        },
+      ],
+      tech_stack: [
+        {
+          id: 12,
+          name: "Stripe",
+          source_url: "https://acme.example/#tech-stack",
+          evidence: "https://js.stripe.com/v3/",
+          state: "verified",
+        },
+      ],
+    }),
+  );
+  render(<Companies />);
+
+  await research();
+
+  expect(await screen.findByText("Hiring")).toBeTruthy();
+  const role = screen.getByRole("link", { name: "Senior Backend Engineer" });
+  expect(role.getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/1");
+  expect(screen.getByText("Berlin")).toBeTruthy();
+  expect(screen.getByText("https://boards.greenhouse.io/acme").getAttribute("href")).toBe(
+    "https://boards.greenhouse.io/acme",
+  );
+  expect(screen.getByText("Tech stack")).toBeTruthy();
+  expect(screen.getByText("Stripe")).toBeTruthy();
+  expect(screen.getByText(/js\.stripe\.com\/v3/)).toBeTruthy();
+  expect(screen.getByText("https://acme.example/#tech-stack")).toBeTruthy();
+});
+
+test("a company without open roles or detected tech shows neither section", async () => {
+  stubApi(company());
+  render(<Companies />);
+
+  await research();
+
+  await screen.findByText("Acme");
+  expect(screen.queryByText("Hiring")).toBeNull();
+  expect(screen.queryByText("Tech stack")).toBeNull();
 });

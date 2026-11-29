@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from scout.fetching import extract_links, html_to_text
-from scout.ports import FetchedPage
+from scout.ports import FetchedPage, GitHubOrg, JobBoardListing
 
 
 class FakeSearchProvider:
@@ -21,6 +21,7 @@ class FakeSearchProvider:
 class FakeFetcher:
     def __init__(self) -> None:
         self.pages: dict[str, str] = {}
+        self.headers: dict[str, dict[str, str]] = {}  # response headers by URL
         self.calls: list[str] = []
 
     async def fetch(self, url: str) -> str:
@@ -32,9 +33,33 @@ class FakeFetcher:
     async def fetch_page(self, url: str) -> FetchedPage:
         """Pages may be plain text or saved HTML (then text and links are extracted)."""
         body = await self.fetch(url)
+        headers = self.headers.get(url, {})
         if "<" in body[:200]:
-            return FetchedPage(html_to_text(body), extract_links(body, url))
-        return FetchedPage(body, [])
+            return FetchedPage(html_to_text(body), extract_links(body, url), body, headers)
+        return FetchedPage(body, [], "", headers)
+
+
+class FakeJobBoard:
+    """`listings` by slug; slugs in `failing` raise, like a board that is down."""
+
+    def __init__(self) -> None:
+        self.listings: dict[str, JobBoardListing] = {}
+        self.failing: set[str] = set()
+        self.slugs: list[str] = []
+
+    async def open_roles(self, slug: str) -> JobBoardListing | None:
+        self.slugs.append(slug)
+        if slug in self.failing:
+            raise RuntimeError("job board unavailable")
+        return self.listings.get(slug)
+
+
+class FakeGitHub:
+    def __init__(self) -> None:
+        self.orgs: dict[str, GitHubOrg] = {}
+
+    async def organization(self, slug: str) -> GitHubOrg | None:
+        return self.orgs.get(slug)
 
 
 class FakeLlmClient:

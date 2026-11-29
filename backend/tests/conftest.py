@@ -15,6 +15,8 @@ from scout.jobs import InlineJobQueue
 from scout.testing.fakes import (
     FakeCrmConnector,
     FakeFetcher,
+    FakeGitHub,
+    FakeJobBoard,
     FakeLlmClient,
     FakeSearchProvider,
     FixedClock,
@@ -30,6 +32,8 @@ async def fakes():
         crm=FakeCrmConnector(),
         clock=FixedClock(),
         queue=InlineJobQueue(),
+        jobboards=FakeJobBoard(),
+        github=FakeGitHub(),
     )
 
 

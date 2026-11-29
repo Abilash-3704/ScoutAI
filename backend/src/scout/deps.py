@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from scout.jobs import JobQueue
-from scout.ports import Clock, CrmConnector, Fetcher, LlmClient, SearchProvider
+from scout.ports import Clock, CrmConnector, Fetcher, GitHub, JobBoard, LlmClient, SearchProvider
 
 
 @dataclass
@@ -14,3 +14,5 @@ class Dependencies:
     crm: CrmConnector
     clock: Clock
     queue: JobQueue
+    jobboards: JobBoard
+    github: GitHub
