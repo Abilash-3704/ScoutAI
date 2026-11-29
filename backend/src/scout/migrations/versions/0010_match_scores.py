@@ -1,15 +1,15 @@
 """match scores
 
-Revision ID: 0008_match_scores
-Revises: 0007_searches
+Revision ID: 0010_match_scores
+Revises: 0009_accounts_exclusions
 """
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0008_match_scores"
-down_revision = "0007_searches"
+revision = "0010_match_scores"
+down_revision = "0009_accounts_exclusions"
 branch_labels = None
 depends_on = None
 

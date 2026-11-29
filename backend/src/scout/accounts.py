@@ -1,0 +1,322 @@
+"""Accounts and Exclusions.
+
+An Account is one user's relationship with one Company: status, notes, dismissal reason and an
+activity history. The Company itself is shared research (docs/adr/0001-shared-company-research.md);
+everything here carries a user_id, so two users see independent state for the same Company.
+
+Exclusions keep Companies out of discovery silently: Companies the user has approved, contacted or
+dismissed, plus the user's own exclusion list (Companies, domains, industries). `exclusions_for`
+is the single rule Search discovery calls."""
+
+from datetime import datetime
+from enum import StrEnum
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, select
+from sqlalchemy.orm import Mapped, mapped_column
+
+from scout.auth import current_user
+from scout.companies import Company, normalize_domain
+from scout.db import Base, User
+from scout.facts import Fact
+
+
+class AccountStatus(StrEnum):
+    new = "new"
+    reviewing = "reviewing"
+    approved = "approved"
+    contacted = "contacted"
+    dismissed = "dismissed"
+
+
+class DismissalReason(StrEnum):
+    too_small = "too_small"
+    too_large = "too_large"
+    wrong_industry = "wrong_industry"
+    wrong_location = "wrong_location"
+    competitor = "competitor"
+    existing_customer = "existing_customer"
+    bad_timing = "bad_timing"
+    other = "other"
+
+
+class ExclusionKind(StrEnum):
+    company = "company"
+    domain = "domain"
+    industry = "industry"
+
+
+# Statuses that keep a Company out of this user's discovery results.
+HIDDEN_STATUSES = (
+    AccountStatus.approved.value,
+    AccountStatus.contacted.value,
+    AccountStatus.dismissed.value,
+)
+# Dismissing for these reasons also puts the domain on the exclusion list.
+EXCLUDING_REASONS = (DismissalReason.competitor, DismissalReason.existing_customer)
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("user_id", "company_id", name="uq_accounts_user_company"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(20), default="new")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    dismissal_reason: Mapped[str | None] = mapped_column(String(30))
+    dismissal_note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AccountEvent(Base):
+    """One entry in an Account's activity history."""
+
+    __tablename__ = "account_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    # status_change | note_updated | dismissed
+    kind: Mapped[str] = mapped_column(String(30))
+    from_status: Mapped[str | None] = mapped_column(String(20))
+    to_status: Mapped[str | None] = mapped_column(String(20))
+    detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Exclusion(Base):
+    __tablename__ = "exclusions"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "value", name="uq_exclusions_entry"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    value: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# --- the Exclusion rule used by discovery ------------------------------------------------------
+
+
+async def exclusions_for(db, user_id: int, domains: list[str]) -> set[str]:
+    """The subset of candidate `domains` this user's discovery must silently skip."""
+    if not domains:
+        return set()
+    hidden = set(
+        await db.scalars(
+            select(Company.domain)
+            .join(Account, Account.company_id == Company.id)
+            .where(
+                Account.user_id == user_id,
+                Account.status.in_(HIDDEN_STATUSES),
+                Company.domain.in_(domains),
+            )
+        )
+    )
+    entries = (
+        await db.execute(select(Exclusion.kind, Exclusion.value).where(Exclusion.user_id == user_id))
+    ).all()
+    listed = {v for k, v in entries if k in ("company", "domain")}
+    industries = [v.casefold() for k, v in entries if k == "industry"]
+    industry_hits: set[str] = set()
+    if industries:
+        rows = await db.execute(
+            select(Company.domain, Fact.value)
+            .join(Fact, Fact.company_id == Company.id)
+            .where(
+                Company.domain.in_(domains),
+                Fact.kind == "description",
+                Fact.state == "verified",
+            )
+        )
+        industry_hits = {
+            domain for domain, text in rows if any(i in text.casefold() for i in industries)
+        }
+    return {
+        d
+        for d in domains
+        if d in hidden
+        or d in industry_hits
+        or any(d == v or d.endswith("." + v) for v in listed)
+    }
+
+
+# --- Accounts API ------------------------------------------------------------------------------
+
+router = APIRouter(prefix="/api/v1")
+
+
+class AccountPatch(BaseModel):
+    status: AccountStatus | None = None
+    notes: str | None = Field(default=None, max_length=10000)
+
+    @model_validator(mode="after")
+    def not_dismissed_here(self):
+        if self.status == AccountStatus.dismissed:
+            raise ValueError("dismiss a Company with a reason through the dismiss action")
+        return self
+
+
+class DismissIn(BaseModel):
+    reason: DismissalReason
+    note: str | None = Field(default=None, max_length=2000)
+
+
+async def _account(db, user: User, company_id: int) -> Account:
+    """The user's Account for a Company, created as `new` on first touch."""
+    if await db.get(Company, company_id) is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+    account = await db.scalar(
+        select(Account).where(Account.user_id == user.id, Account.company_id == company_id)
+    )
+    if account is None:
+        account = Account(user_id=user.id, company_id=company_id, status="new", notes="")
+        db.add(account)
+        await db.flush()
+    return account
+
+
+async def _account_json(db, account: Account) -> dict:
+    events = await db.scalars(
+        select(AccountEvent).where(AccountEvent.account_id == account.id).order_by(AccountEvent.id)
+    )
+    return {
+        "company_id": account.company_id,
+        "status": account.status,
+        "notes": account.notes,
+        "dismissal_reason": account.dismissal_reason,
+        "dismissal_note": account.dismissal_note,
+        "activity": [
+            {
+                "id": e.id,
+                "kind": e.kind,
+                "from_status": e.from_status,
+                "to_status": e.to_status,
+                "detail": e.detail,
+                "created_at": e.created_at,
+            }
+            for e in events
+        ],
+    }
+
+
+def _event(account, now, kind, from_status=None, to_status=None, detail=None) -> AccountEvent:
+    return AccountEvent(
+        account_id=account.id,
+        kind=kind,
+        from_status=from_status,
+        to_status=to_status,
+        detail=detail,
+        created_at=now,
+    )
+
+
+@router.get("/accounts/{company_id}")
+async def get_account(company_id: int, request: Request, user: User = Depends(current_user)):
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        await db.commit()
+        return await _account_json(db, account)
+
+
+@router.patch("/accounts/{company_id}")
+async def update_account(
+    company_id: int, body: AccountPatch, request: Request, user: User = Depends(current_user)
+):
+    now = request.app.state.deps.clock.now()
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        if body.status is not None and body.status != account.status:
+            db.add(_event(account, now, "status_change", account.status, body.status.value))
+            account.status = body.status.value
+            account.dismissal_reason = account.dismissal_note = None
+        if body.notes is not None and body.notes != account.notes:
+            account.notes = body.notes
+            db.add(_event(account, now, "note_updated"))
+        await db.commit()
+        return await _account_json(db, account)
+
+
+@router.post("/accounts/{company_id}/dismiss")
+async def dismiss_account(
+    company_id: int, body: DismissIn, request: Request, user: User = Depends(current_user)
+):
+    now = request.app.state.deps.clock.now()
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        detail = body.reason.value + (f": {body.note}" if body.note else "")
+        db.add(_event(account, now, "dismissed", account.status, "dismissed", detail))
+        account.status = "dismissed"
+        account.dismissal_reason = body.reason.value
+        account.dismissal_note = body.note
+        if body.reason in EXCLUDING_REASONS:
+            company = await db.get(Company, company_id)
+            await _add_exclusion(db, user, ExclusionKind.domain, company.domain)
+        await db.commit()
+        return await _account_json(db, account)
+
+
+# --- Exclusion list API ------------------------------------------------------------------------
+
+
+class ExclusionIn(BaseModel):
+    kind: ExclusionKind
+    value: str = Field(min_length=1, max_length=300)
+
+
+def _exclusion_json(e: Exclusion) -> dict:
+    return {"id": e.id, "kind": e.kind, "value": e.value, "created_at": e.created_at}
+
+
+async def _add_exclusion(db, user: User, kind: ExclusionKind, value: str) -> tuple[Exclusion, bool]:
+    existing = await db.scalar(
+        select(Exclusion).where(
+            Exclusion.user_id == user.id, Exclusion.kind == kind.value, Exclusion.value == value
+        )
+    )
+    if existing is not None:
+        return existing, False
+    entry = Exclusion(user_id=user.id, kind=kind.value, value=value)
+    db.add(entry)
+    await db.flush()
+    return entry, True
+
+
+@router.get("/exclusions")
+async def list_exclusions(request: Request, user: User = Depends(current_user)):
+    async with request.app.state.db() as db:
+        rows = await db.scalars(
+            select(Exclusion).where(Exclusion.user_id == user.id).order_by(Exclusion.id)
+        )
+        return [_exclusion_json(e) for e in rows]
+
+
+@router.post("/exclusions", status_code=201)
+async def add_exclusion(
+    body: ExclusionIn, request: Request, response: Response, user: User = Depends(current_user)
+):
+    value = body.value.strip()
+    if body.kind != ExclusionKind.industry:
+        value = normalize_domain(value)
+        if value is None:
+            raise HTTPException(status_code=422, detail="Enter a valid domain, such as acme.com")
+    async with request.app.state.db() as db:
+        entry, created = await _add_exclusion(db, user, body.kind, value)
+        await db.commit()
+        if not created:
+            response.status_code = 200
+        return _exclusion_json(entry)
+
+
+@router.delete("/exclusions/{exclusion_id}", status_code=204)
+async def remove_exclusion(
+    exclusion_id: int, request: Request, user: User = Depends(current_user)
+):
+    async with request.app.state.db() as db:
+        entry = await db.get(Exclusion, exclusion_id)
+        if entry is None or entry.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Exclusion not found")
+        await db.delete(entry)
+        await db.commit()

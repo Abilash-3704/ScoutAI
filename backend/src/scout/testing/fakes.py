@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from scout.fetching import extract_links, html_to_text
-from scout.ports import FetchedPage, GitHubOrg, JobBoardListing
+from scout.ports import FeedEntry, FetchedPage, GitHubOrg, JobBoardListing
 
 
 class FakeSearchProvider:
@@ -63,6 +63,21 @@ class FakeGitHub:
 
     async def organization(self, slug: str) -> GitHubOrg | None:
         return self.orgs.get(slug)
+
+
+class FakeFeedReader:
+    """`feeds` by URL; URLs in `failing` raise, like a feed that is down."""
+
+    def __init__(self) -> None:
+        self.feeds: dict[str, list[FeedEntry]] = {}
+        self.failing: set[str] = set()
+        self.urls: list[str] = []
+
+    async def entries(self, url: str) -> list[FeedEntry]:
+        self.urls.append(url)
+        if url in self.failing:
+            raise RuntimeError("feed unavailable")
+        return self.feeds.get(url, [])
 
 
 class FakeLlmClient:

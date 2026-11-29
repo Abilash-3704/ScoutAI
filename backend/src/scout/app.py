@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 
+from scout.accounts import router as accounts_router
 from scout.auth import router as auth_router
 from scout.icps import router as icps_router
 from scout.companies import router as companies_router
@@ -47,6 +48,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app.include_router(companies_router)
     app.include_router(profile_router)
     app.include_router(searches_router)
+    app.include_router(accounts_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):

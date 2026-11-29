@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 
+import { AccountPanel } from "./AccountPanel";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "./ui";
 
 type Fact = {
@@ -261,6 +262,7 @@ export function Companies() {
               <p className="mt-1 text-sm text-ink-soft">{company.latest_match.explanation}</p>
             </Card>
           )}
+          <AccountPanel companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-base font-bold">Profile</h3>
