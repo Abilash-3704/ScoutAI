@@ -4,6 +4,9 @@ the public attributes."""
 from datetime import UTC, datetime
 from typing import Any
 
+from scout.fetching import extract_links, html_to_text
+from scout.ports import FetchedPage
+
 
 class FakeSearchProvider:
     def __init__(self) -> None:
@@ -25,6 +28,13 @@ class FakeFetcher:
         if url not in self.pages:
             raise LookupError(f"no fake page for {url}")
         return self.pages[url]
+
+    async def fetch_page(self, url: str) -> FetchedPage:
+        """Pages may be plain text or saved HTML (then text and links are extracted)."""
+        body = await self.fetch(url)
+        if "<" in body[:200]:
+            return FetchedPage(html_to_text(body), extract_links(body, url))
+        return FetchedPage(body, [])
 
 
 class FakeLlmClient:

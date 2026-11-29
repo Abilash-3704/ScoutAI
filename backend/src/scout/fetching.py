@@ -9,10 +9,12 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+
+from scout.ports import FetchedPage
 
 MAX_BYTES = 2_000_000
 _SKIP_TAGS = {"script", "style", "noscript", "template", "svg"}
@@ -59,6 +61,58 @@ def html_to_text(html: str) -> str:
     text = "".join(parser.parts)
     lines = (re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in text.split("\n"))
     return "\n".join(line for line in lines if line)
+
+
+_NOT_PAGES = {
+    ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".css", ".js", ".zip",
+    ".mp3", ".mp4", ".mov", ".xml", ".json", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+}  # fmt: skip
+
+
+class _LinkExtractor(HTMLParser):
+    def __init__(self, base_url: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self._base = base_url
+        self._open: tuple[str, list[str]] | None = None
+        self.links: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        self._flush()
+        href = (dict(attrs).get("href") or "").strip()
+        url = urldefrag(urljoin(self._base, href))[0] if href else ""
+        parts = urlsplit(url)
+        if parts.scheme in ("http", "https") and not any(
+            parts.path.lower().endswith(ext) for ext in _NOT_PAGES
+        ):
+            self._open = (url, [])
+
+    def handle_data(self, data):
+        if self._open:
+            self._open[1].append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self._flush()
+
+    def _flush(self):
+        if self._open:
+            self.links.append((self._open[0], " ".join("".join(self._open[1]).split())))
+            self._open = None
+
+    def close(self):
+        super().close()
+        self._flush()
+
+
+def extract_links(html: str, base_url: str) -> list[tuple[str, str]]:
+    """(absolute url, anchor text) of every http(s) link to a page; fragments are dropped,
+    mailto/tel/javascript and asset or file links are ignored."""
+    parser = _LinkExtractor(base_url)
+    parser.feed(html)
+    parser.close()
+    return parser.links
 
 
 class PoliteFetcher:
@@ -116,6 +170,9 @@ class PoliteFetcher:
         return parser is not None and parser.can_fetch(self._ua, url)
 
     async def fetch(self, url: str) -> str:
+        return (await self.fetch_page(url)).text
+
+    async def fetch_page(self, url: str) -> FetchedPage:
         parts = urlsplit(url)
         host = parts.netloc.lower()
         if not await self._allowed(parts.scheme, host, url):
@@ -127,4 +184,6 @@ class PoliteFetcher:
         if not (content_type.startswith("text/") or "html" in content_type):
             raise FetchError(f"{url} is not a text page")
         body = response.text[:MAX_BYTES]
-        return html_to_text(body) if "html" in content_type or "<" in body[:200] else body
+        if "html" in content_type or "<" in body[:200]:
+            return FetchedPage(html_to_text(body), extract_links(body, str(response.url)))
+        return FetchedPage(body, [])

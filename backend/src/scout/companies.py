@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.auth import current_user
 from scout.db import Base, User
+from scout.discovery import pick_pages
 from scout.evidence import Thresholds, match_evidence
 from scout.facts import Fact, add_fact, clean_text, displayable_filters, fact_json
 from scout.llm import LlmError, LlmNotConfigured
@@ -32,19 +33,6 @@ FACT_KINDS = {
     "founding_year",
     "leadership",
 }
-# Pages tried in order; the first `max_pages_per_company` are fetched.
-PAGE_PATHS = [
-    ("", "home"),
-    ("about", "about"),
-    ("product", "product"),
-    ("pricing", "pricing"),
-    ("careers", "careers"),
-    ("team", "team"),
-    ("blog", "blog"),
-    ("press", "press"),
-    ("news", "news"),
-    ("customers", "customers"),
-]
 MAX_PAGE_CHARS_IN_PROMPT = 12000
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 
@@ -99,10 +87,6 @@ def normalize_domain(raw: str) -> str | None:
         return None
     host = host.removeprefix("www.").rstrip(".")
     return host if len(host) <= 253 and _DOMAIN.match(host) else None
-
-
-def candidate_pages(domain: str, limit: int) -> list[tuple[str, str]]:
-    return [(f"https://{domain}/{path}", kind) for path, kind in PAGE_PATHS][:limit]
 
 
 def _on_company_site(url: str, domain: str) -> bool:
@@ -161,22 +145,32 @@ async def _company_json(
 
 
 async def _gather_pages(db, company: Company, app) -> list[Page]:
-    """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped."""
+    """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped.
+
+    Home comes first; its links decide the rest (see scout.discovery). Cached pages keep no
+    links, so a cached home falls back to guessed paths."""
     settings, deps = app.state.settings, app.state.deps
     now = deps.clock.now()
     fresh_after = now - timedelta(days=settings.page_cache_days)
+    limit = settings.max_pages_per_company
     pages: list[Page] = []
-    for url, kind in candidate_pages(company.domain, settings.max_pages_per_company):
+    links: list[tuple[str, str]] = []
+
+    async def get(url: str, kind: str, first: bool) -> None:
+        nonlocal links
         page = await db.scalar(select(Page).where(Page.url == url))
         if page is not None and page.fetched_at >= fresh_after:
             pages.append(page)
-            continue
+            return
         try:
-            text = await deps.fetcher.fetch(url)
+            fetched = await deps.fetcher.fetch_page(url)
         except Exception:
-            continue
+            return
+        if first:
+            links = fetched.links
+        text = fetched.text
         if not text or not text.strip():
-            continue
+            return
         if page is None:
             page = Page(company_id=company.id, url=url, kind=kind, text=text, fetched_at=now)
             db.add(page)
@@ -184,6 +178,11 @@ async def _gather_pages(db, company: Company, app) -> list[Page]:
             page.text, page.fetched_at = text, now
         await db.flush()
         pages.append(page)
+
+    home_url, home_kind = pick_pages(company.domain, [], 1)[0]
+    await get(home_url, home_kind, first=True)
+    for url, kind in pick_pages(company.domain, links, limit)[1:]:
+        await get(url, kind, first=False)
     return pages
 
 

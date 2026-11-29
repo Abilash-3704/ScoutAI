@@ -347,3 +347,23 @@ async def test_unknown_company_is_404_and_endpoints_require_login(client):
     assert (await client.get("/api/v1/companies/1")).status_code == 401
     await signup(client)
     assert (await client.get("/api/v1/companies/999999999")).status_code == 404
+
+
+async def test_pages_linked_from_home_are_fetched_and_failures_tolerated(client, fakes):
+    from pathlib import Path
+
+    await signup(client)
+    d = new_domain()
+    html = (Path(__file__).parent / "fixtures" / "wholetruth_home.html").read_text()
+    fakes.fetcher.pages[f"https://{d}/"] = html.replace("thewholetruthfoods.com", d)
+    fakes.fetcher.pages[f"https://{d}/pages/our-story"] = "Our story. Jane Doe, founder."
+    fakes.llm.responses.append(llm_answer())  # the other linked pages all fail to fetch
+
+    body = (await research(client, d)).json()
+
+    kinds = {p["url"]: p["kind"] for p in body["pages"]}
+    assert kinds[f"https://{d}/pages/our-story"] == "about"
+    assert f"https://{d}/careers" in fakes.fetcher.calls
+    assert f"https://{d}/pages/investors" in fakes.fetcher.calls
+    assert len(fakes.fetcher.calls) <= 8
+    assert len(set(fakes.fetcher.calls)) == len(fakes.fetcher.calls)

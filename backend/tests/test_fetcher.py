@@ -50,6 +50,16 @@ def site(pages, robots="User-agent: *\nAllow: /"):
     return handler
 
 
+async def test_fetch_page_returns_text_and_absolute_links():
+    html = '<body><p>Hi</p><a href="/about#x">About us</a><a href="mailto:a@b.c">Mail</a></body>'
+    fetcher, _, _ = make(site({"/": html}))
+
+    page = await fetcher.fetch_page("https://acme.test/")
+
+    assert "Hi" in page.text
+    assert page.links == [("https://acme.test/about", "About us")]
+
+
 async def test_html_is_converted_to_readable_text():
     html = (
         "<html><head><title>Acme</title><style>p{color:red}</style><script>var x=1;</script></head>"
