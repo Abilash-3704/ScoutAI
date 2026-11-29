@@ -35,6 +35,17 @@ const SIGNAL_LABELS: Record<string, string> = {
   award_event: "Award / event",
 };
 
+type OpenRole = {
+  id: number;
+  title: string;
+  location: string;
+  posting_url: string;
+  source_url: string;
+  evidence: string;
+};
+
+type Tech = { id: number; name: string; source_url: string; evidence: string };
+
 type Contact = { role: string; name: string | null; public_url: string | null; source_url: string | null };
 
 type Company = {
@@ -44,6 +55,8 @@ type Company = {
   low_data: boolean;
   facts: Fact[];
   signals: Signal[];
+  open_roles: OpenRole[];
+  tech_stack: Tech[];
   unverified_count: number;
   suggested_contacts: Contact[];
 };
@@ -127,6 +140,35 @@ function SignalRow({ signal }: { signal: Signal }) {
           </ul>
         </div>
       )}
+    </li>
+  );
+}
+
+function OpenRoleRow({ role }: { role: OpenRole }) {
+  return (
+    <li className="border-b border-line py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2">
+        {safeHref(role.posting_url) ? (
+          <a className="text-sm font-medium underline" href={role.posting_url} target="_blank" rel="noreferrer">
+            {role.title}
+          </a>
+        ) : (
+          <span className="text-sm font-medium">{role.title}</span>
+        )}
+        {role.location && <span className="text-sm text-ink-soft">{role.location}</span>}
+      </div>
+    </li>
+  );
+}
+
+function TechRow({ tech }: { tech: Tech }) {
+  return (
+    <li className="border-b border-line py-3 last:border-b-0">
+      <p className="text-sm font-medium">{tech.name}</p>
+      <blockquote className="mt-1 break-all border-l-2 border-line pl-3 text-sm text-ink-soft">
+        &ldquo;{tech.evidence}&rdquo;
+      </blockquote>
+      <SourceLink url={tech.source_url} />
     </li>
   );
 }
@@ -226,6 +268,30 @@ export function Companies() {
               </ul>
             )}
           </Card>
+          {company.open_roles.length > 0 && (
+            <Card>
+              <h3 className="mb-2 text-base font-bold">Hiring</h3>
+              <ul>
+                {company.open_roles.map((r) => (
+                  <OpenRoleRow key={r.id} role={r} />
+                ))}
+              </ul>
+              <div className="mt-2">
+                <span className="text-xs text-ink-soft">Source </span>
+                <SourceLink url={company.open_roles[0].source_url} />
+              </div>
+            </Card>
+          )}
+          {company.tech_stack.length > 0 && (
+            <Card>
+              <h3 className="mb-2 text-base font-bold">Tech stack</h3>
+              <ul>
+                {company.tech_stack.map((t) => (
+                  <TechRow key={t.id} tech={t} />
+                ))}
+              </ul>
+            </Card>
+          )}
           {company.suggested_contacts.length > 0 && (
             <Card>
               <h3 className="mb-2 text-base font-bold">Suggested contacts</h3>
