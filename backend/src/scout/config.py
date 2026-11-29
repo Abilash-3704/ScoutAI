@@ -50,3 +50,5 @@ class Settings(BaseSettings):
     signal_corroboration_window_days: int = 7
     # Hiring: most open roles stored per Company (the rest are counted in the hiring Signal).
     max_open_roles: int = 50
+    # Optional GitHub token (plain GITHUB_TOKEN) for a higher API rate limit; public data only.
+    github_token: str | None = Field(default=None, validation_alias="GITHUB_TOKEN")
