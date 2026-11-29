@@ -25,6 +25,7 @@ from scout.accounts import exclusions_for
 from scout.auth import current_user
 from scout.companies import Company, normalize_domain, research_company
 from scout.db import Base, User
+from scout.feeds import discover_from_feeds
 from scout.icps import Icp
 from scout.llm import LlmError
 from scout.prompts import load_prompt
@@ -166,6 +167,17 @@ async def _discover(app, queries: list[str], count: int, user_id: int) -> list[s
     return [d for d in domains if d not in excluded][:count]
 
 
+def _interleave(search_domains: list[str], feed_domains: list[str]) -> list[str]:
+    """Search and funding-feed candidates alternate, so a full Search still gets some of each.
+    Deduped by domain (first sighting wins)."""
+    merged: list[str] = []
+    for i in range(max(len(search_domains), len(feed_domains))):
+        for source in (search_domains, feed_domains):
+            if i < len(source) and source[i] not in merged:
+                merged.append(source[i])
+    return merged
+
+
 async def _set_match(app, match_id: int, status: str, error: str | None = None) -> None:
     async with app.state.db() as db:
         match = await db.get(Match, match_id)
@@ -210,7 +222,16 @@ async def run_search(ctx: dict[str, Any], search_id: int) -> None:
                 raise LlmError("The planner returned no search queries; try rephrasing.")
             search.planned_queries = queries
             await db.commit()
-            domains = await _discover(app, queries, search.count, search.user_id)
+            feed_domains = await discover_from_feeds(app, search.query)
+            excluded_feed = await exclusions_for(db, search.user_id, feed_domains)
+            feed_domains = [d for d in feed_domains if d not in excluded_feed]
+            try:
+                domains = await _discover(app, queries, search.count, search.user_id)
+            except Exception:
+                if not feed_domains:
+                    raise
+                domains = []
+            domains = _interleave(domains, feed_domains)[: search.count]
         except (LlmError, SearchNotConfigured) as exc:
             await _fail(db, search, str(exc), deps.clock.now())
             return
