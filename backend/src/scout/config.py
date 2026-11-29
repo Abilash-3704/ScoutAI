@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     search_results_per_query: int = 10
     search_default_count: int = 20
     search_max_count: int = 100
+    # Funding-news RSS/Atom feeds read at the start of every Search as an extra source of
+    # candidate Companies (SCOUT_FUNDING_FEEDS='["https://example.com/funding.xml"]'). Empty = off.
+    # Only the first `funding_feed_max_entries` entries of each feed are considered.
+    funding_feeds: list[str] = []
+    funding_feed_max_entries: int = 40
     # SSE: seconds between database checks while streaming a Search's progress.
     search_events_poll_seconds: float = 0.5
     # Evidence matching: similarity >= verified -> verified; >= unverified -> unverified; else rejected.

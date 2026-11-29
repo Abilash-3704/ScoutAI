@@ -17,6 +17,7 @@ from scout.testing.fakes import (
     FakeFetcher,
     FakeGitHub,
     FakeJobBoard,
+    FakeFeedReader,
     FakeLlmClient,
     FakeSearchProvider,
     FixedClock,
@@ -34,6 +35,7 @@ async def fakes():
         queue=InlineJobQueue(),
         jobboards=FakeJobBoard(),
         github=FakeGitHub(),
+        feeds=FakeFeedReader(),
     )
 
 

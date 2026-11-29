@@ -7,6 +7,7 @@ import httpx
 
 from scout.config import Settings
 from scout.deps import Dependencies
+from scout.feeds import HttpFeedReader
 from scout.fetching import PoliteFetcher
 from scout.github import HttpGitHub
 from scout.jobboards import HttpJobBoard
@@ -44,4 +45,5 @@ def build_dependencies(settings: Settings, queue: JobQueue) -> Dependencies:
         queue=queue,
         jobboards=HttpJobBoard(httpx.AsyncClient(timeout=15)),
         github=HttpGitHub(httpx.AsyncClient(timeout=15), settings.github_token),
+        feeds=HttpFeedReader(httpx.AsyncClient(timeout=15, follow_redirects=True)),
     )
