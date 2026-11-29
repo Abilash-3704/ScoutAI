@@ -76,6 +76,12 @@ class Match(Base):
     breakdown: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    def apply_scored(self, scored) -> None:
+        """Record a Company's score (scores live only on Matches)."""
+        self.fit_score, self.timing_score = scored.fit, scored.timing
+        self.score, self.explanation = scored.overall, scored.explanation
+        self.breakdown = scored.breakdown
+
 
 class SearchIn(BaseModel):
     query: str | None = Field(default=None, min_length=1, max_length=5000)
@@ -287,9 +293,7 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
                 icp = await db.get(Icp, search.icp_id) if search.icp_id is not None else None
                 company = await db.get(Company, match.company_id)
                 scored = await score_company(db, company, icp, deps.clock.now(), settings)
-                match.fit_score, match.timing_score = scored.fit, scored.timing
-                match.score, match.explanation = scored.overall, scored.explanation
-                match.breakdown = scored.breakdown
+                match.apply_scored(scored)
                 await db.commit()
             await _set_match(app, match_id, "done")
         except Exception as exc:

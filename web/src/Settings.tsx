@@ -4,11 +4,11 @@ import { Alert, Button, Card, Field, Input, PageHeader } from "./ui";
 
 type Entry = { id: number; kind: "company" | "domain" | "industry"; value: string };
 
-const KINDS = [
+const KINDS: { kind: Entry["kind"]; heading: string; hint: string; note?: string }[] = [
   { kind: "company", heading: "Companies", hint: "acme.com" },
   { kind: "domain", heading: "Domains", hint: "competitor.com (also covers subdomains)" },
-  { kind: "industry", heading: "Industries", hint: "gambling" },
-] as const;
+  { kind: "industry", heading: "Industries", hint: "gambling", note: "Only hides Companies we have already researched; a brand-new Company cannot be matched by industry until it is researched." },
+];
 
 /** Settings: the user's Exclusion lists. Discovery silently skips everything listed here. */
 export function Settings() {
@@ -55,9 +55,10 @@ export function Settings() {
       </p>
       {error && <Alert>{error}</Alert>}
       <div className="mt-4 flex flex-col gap-6">
-        {KINDS.map(({ kind, heading, hint }) => (
+        {KINDS.map(({ kind, heading, hint, note }) => (
           <Card key={kind}>
             <h3 className="mb-2 text-base font-bold">{heading}</h3>
+            {note && <p className="mb-2 text-sm text-ink-soft">{note}</p>}
             <ul className="mb-3 text-sm">
               {entries
                 .filter((x) => x.kind === kind)
