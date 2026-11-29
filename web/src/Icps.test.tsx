@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Icps } from "./Icps";
+import { renderWithToasts } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -70,7 +71,7 @@ async function createFromEnglish() {
 
 test("creating an ICP sends the plain English and shows the parsed filters for confirmation", async () => {
   const requests = stubIcpApi([]);
-  render(<Icps />);
+  renderWithToasts(<Icps />);
 
   await createFromEnglish();
 
@@ -93,7 +94,7 @@ test("creating an ICP sends the plain English and shows the parsed filters for c
 
 test("an API error on create (e.g. no API key configured) is shown to the user", async () => {
   stubIcpApi([], { status: 503, body: { detail: "No language model is configured. Set ANTHROPIC_API_KEY" } });
-  render(<Icps />);
+  renderWithToasts(<Icps />);
 
   await createFromEnglish();
 
@@ -103,7 +104,7 @@ test("an API error on create (e.g. no API key configured) is shown to the user",
 
 test("edited filters and weights are saved with a PUT", async () => {
   const requests = stubIcpApi([icp()]);
-  render(<Icps />);
+  renderWithToasts(<Icps />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit DACH fintech" }));
 
   fireEvent.change(screen.getByLabelText("Stage"), { target: { value: "Series B, Seed" } });
@@ -114,7 +115,7 @@ test("edited filters and weights are saved with a PUT", async () => {
   fireEvent.change(screen.getByLabelText("Timing weight"), { target: { value: "70" } });
   fireEvent.click(screen.getByRole("button", { name: "Save ICP" }));
 
-  expect(await screen.findByText("Saved")).toBeTruthy();
+  expect((await screen.findByRole("status")).textContent).toContain("ICP saved");
   const put = requests.find((r) => r.method === "PUT")!;
   expect(put.url).toBe("/api/v1/icps/1");
   expect(put.body).toEqual({
@@ -127,7 +128,7 @@ test("edited filters and weights are saved with a PUT", async () => {
 
 test("weights that do not add up to 100 block saving", async () => {
   const requests = stubIcpApi([icp()]);
-  render(<Icps />);
+  renderWithToasts(<Icps />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit DACH fintech" }));
 
   fireEvent.change(screen.getByLabelText("Fit weight"), { target: { value: "80" } });
@@ -139,7 +140,7 @@ test("weights that do not add up to 100 block saving", async () => {
 
 test("ICPs are listed and can be deleted", async () => {
   const requests = stubIcpApi([icp(), icp({ id: 2, name: "US devtools" })]);
-  render(<Icps />);
+  renderWithToasts(<Icps />);
   const list = await screen.findByRole("list", { name: "Your ICPs" });
   expect(within(list).getByText("US devtools")).toBeTruthy();
 

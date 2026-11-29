@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { Alert, Badge, Button, Card, Field, Textarea } from "./ui";
+import { useToast } from "./Toast";
+import { Badge, Button, Card, Field, Textarea } from "./ui";
 
 export const DISMISSAL_REASONS = [
   "too_small",
@@ -50,7 +51,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
   const [reason, setReason] = useState<string>("too_small");
   const [note, setNote] = useState("");
   const [dismissing, setDismissing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   function load(a: Account) {
     setAccount(a);
@@ -68,18 +69,19 @@ export function AccountPanel({ companyId }: { companyId: number }) {
     };
   }, [companyId]);
 
-  async function send(method: string, path: string, body: unknown) {
-    setError(null);
+  async function send(method: string, path: string, body: unknown, success: string) {
     const r = await fetch(`/api/v1/accounts/${companyId}${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (!r.ok) {
-      setError("Could not save; try again");
-      return;
+      toast.error("Could not save; try again");
+      return false;
     }
     load((await r.json()) as Account);
+    toast.success(success);
+    return true;
   }
 
   if (!account) return null;
@@ -92,13 +94,12 @@ export function AccountPanel({ companyId }: { companyId: number }) {
         <Badge>{label(account.status)}</Badge>
         {dismissed && account.dismissal_reason && <Badge>{label(account.dismissal_reason)}</Badge>}
       </div>
-      {error && <Alert>{error}</Alert>}
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <Field label="Status">
           <select
             className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
             value={dismissed ? "" : account.status}
-            onChange={(e) => e.target.value && send("PATCH", "", { status: e.target.value })}
+            onChange={(e) => e.target.value && send("PATCH", "", { status: e.target.value }, "Status updated")}
           >
             {dismissed && <option value="">dismissed</option>}
             {account.status === "approved" && (
@@ -140,7 +141,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
           <div className="flex gap-2">
             <Button
               onClick={async () => {
-                await send("POST", "/dismiss", { reason, note: note.trim() || null });
+                await send("POST", "/dismiss", { reason, note: note.trim() || null }, "Company dismissed");
                 setDismissing(false);
                 setNote("");
               }}
@@ -160,7 +161,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
         variant="secondary"
         className="mt-2"
         disabled={notes === account.notes}
-        onClick={() => send("PATCH", "", { notes })}
+        onClick={() => send("PATCH", "", { notes }, "Notes saved")}
       >
         Save notes
       </Button>

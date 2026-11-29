@@ -1,7 +1,8 @@
 import { FormEvent, useState } from "react";
 
 import { AccountPanel } from "./AccountPanel";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "./ui";
+import { useToast } from "./Toast";
+import { Badge, Button, Card, Field, Input, PageHeader } from "./ui";
 
 type Fact = {
   id: number;
@@ -190,11 +191,10 @@ export function Companies() {
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   async function research(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setBusy(true);
     setShowUnverified(false);
     try {
@@ -206,13 +206,13 @@ export function Companies() {
       const body = await r.json().catch(() => null);
       if (!r.ok) {
         setCompany(null);
-        setError(typeof body?.detail === "string" ? body.detail : "Research failed; try again");
+        toast.error(typeof body?.detail === "string" ? body.detail : "Research failed; try again");
         return;
       }
       setCompany(body as Company);
     } catch {
       setCompany(null);
-      setError("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again");
     } finally {
       setBusy(false);
     }
@@ -223,7 +223,7 @@ export function Companies() {
     setShowUnverified(checked);
     const r = await fetch(`/api/v1/companies/${company.id}${checked ? "?include_unverified=true" : ""}`);
     if (r.ok) setCompany((await r.json()) as Company);
-    else setError("Could not reload facts");
+    else toast.error("Could not reload facts");
   }
 
   return (
@@ -237,7 +237,6 @@ export function Companies() {
           {busy ? "Researching..." : "Research"}
         </Button>
       </form>
-      {error && <Alert>{error}</Alert>}
       {company && (
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-3">
