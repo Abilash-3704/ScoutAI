@@ -6,7 +6,7 @@ from typing import Any
 
 from scout.ports import LlmClient
 
-MAX_TOKENS = 2000
+MAX_TOKENS = 12000  # company extraction returns many Facts + Signals; 2000 truncated the JSON
 
 
 class LlmError(Exception):
@@ -45,6 +45,8 @@ class AnthropicLlmClient:
             )
         except Exception as exc:
             raise LlmError("The language model request failed; try again") from exc
+        if getattr(message, "stop_reason", None) == "max_tokens":
+            raise LlmError("The language model's answer was cut off; try again")
         text = "".join(b.text for b in message.content if getattr(b, "type", "") == "text")
         match = re.search(r"\{.*\}", text, re.DOTALL)
         try:
