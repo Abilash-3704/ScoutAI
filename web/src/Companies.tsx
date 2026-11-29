@@ -263,7 +263,7 @@ export function Companies() {
             </Card>
           )}
           <AccountPanel companyId={company.id} />
-          <DraftPanel companyId={company.id} />
+          <DraftPanel key={company.id} companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-base font-bold">Profile</h3>

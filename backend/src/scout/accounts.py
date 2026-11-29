@@ -91,7 +91,9 @@ class DraftDecision(Base):
     versions). A Draft with no decision is pending."""
 
     __tablename__ = "draft_decisions"
-    __table_args__ = (UniqueConstraint("account_id", "draft_id", name="uq_draft_decisions_draft"),)
+    __table_args__ = (UniqueConstraint(
+            "account_id", "draft_id", "version", name="uq_draft_decisions_version"
+        ),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
