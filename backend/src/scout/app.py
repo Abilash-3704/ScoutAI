@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 
+from scout.accounts import router as accounts_router
 from scout.auth import router as auth_router
 from scout.icps import router as icps_router
 from scout.companies import router as companies_router
@@ -14,6 +15,7 @@ from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
 from scout.deps import Dependencies
 from scout.jobs import ArqJobQueue, InlineJobQueue
 from scout.profile import router as profile_router
+from scout.searches import router as searches_router
 
 
 class HeartbeatIn(BaseModel):
@@ -33,7 +35,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
         app.state.redis = redis
         app.state.deps = deps
         if isinstance(deps.queue, InlineJobQueue):
-            deps.queue.ctx = {"db": db}
+            deps.queue.ctx = {"db": db, "app": app}
         yield
         if isinstance(deps.queue, ArqJobQueue):
             await deps.queue.close()
@@ -45,6 +47,8 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app.include_router(icps_router)
     app.include_router(companies_router)
     app.include_router(profile_router)
+    app.include_router(searches_router)
+    app.include_router(accounts_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):

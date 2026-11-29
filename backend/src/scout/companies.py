@@ -17,9 +17,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 from scout.auth import current_user
 from scout.db import Base, User
 from scout.discovery import pick_pages
+from scout.enrichment import (
+    add_hiring,
+    add_tech,
+    open_roles_json,
+    tech_names,
+    tech_stack_json,
+)
 from scout.evidence import Thresholds, match_evidence
 from scout.facts import Fact, add_fact, clean_text, displayable_filters, fact_json
 from scout.llm import LlmError, LlmNotConfigured
+from scout.ports import FetchedPage
 from scout.prompts import load_prompt
 from scout.signals import signals_json, store_signals
 
@@ -32,6 +40,7 @@ FACT_KINDS = {
     "size_estimate",
     "founding_year",
     "leadership",
+    "stage",  # funding stage such as "Series A", used by fit scoring
 }
 MAX_PAGE_CHARS_IN_PROMPT = 12000
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
@@ -95,8 +104,11 @@ def _on_company_site(url: str, domain: str) -> bool:
 
 
 async def _company_json(
-    db, company: Company, include_unverified: bool, clock, settings
+    db, company: Company, include_unverified: bool, clock, settings, user: User
 ) -> dict:
+    from scout.searches import latest_match_json  # searches builds on companies
+
+
     signals = await signals_json(db, company, include_unverified, clock.now(), settings)
     facts = await db.scalars(
         select(Fact)
@@ -129,7 +141,10 @@ async def _company_json(
         "prompt_version": company.prompt_version,
         "facts": [fact_json(fact) for fact in facts],
         "signals": signals,
+        "open_roles": await open_roles_json(db, company, include_unverified),
+        "tech_stack": await tech_stack_json(db, company, include_unverified),
         "unverified_count": unverified or 0,
+        "latest_match": await latest_match_json(db, company.id, user.id),
         "pages": [{"url": page.url, "kind": page.kind, "fetched_at": page.fetched_at}
             for page in pages],
         "suggested_contacts": [
@@ -144,20 +159,22 @@ async def _company_json(
     }
 
 
-async def _gather_pages(db, company: Company, app) -> list[Page]:
+async def _gather_pages(db, company: Company, app) -> tuple[list[Page], FetchedPage | None]:
     """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped.
 
     Home comes first; its links decide the rest (see scout.discovery). Cached pages keep no
-    links, so a cached home falls back to guessed paths."""
+    links, so a cached home falls back to guessed paths. Also returns the home page as just
+    fetched (raw HTML and headers, for tech detection), or None when it came from the cache."""
     settings, deps = app.state.settings, app.state.deps
     now = deps.clock.now()
     fresh_after = now - timedelta(days=settings.page_cache_days)
     limit = settings.max_pages_per_company
     pages: list[Page] = []
     links: list[tuple[str, str]] = []
+    home: FetchedPage | None = None
 
     async def get(url: str, kind: str, first: bool) -> None:
-        nonlocal links
+        nonlocal links, home
         page = await db.scalar(select(Page).where(Page.url == url))
         if page is not None and page.fetched_at >= fresh_after:
             pages.append(page)
@@ -167,7 +184,7 @@ async def _gather_pages(db, company: Company, app) -> list[Page]:
         except Exception:
             return
         if first:
-            links = fetched.links
+            links, home = fetched.links, fetched
         text = fetched.text
         if not text or not text.strip():
             return
@@ -183,7 +200,7 @@ async def _gather_pages(db, company: Company, app) -> list[Page]:
     await get(home_url, home_kind, first=True)
     for url, kind in pick_pages(company.domain, links, limit)[1:]:
         await get(url, kind, first=False)
-    return pages
+    return pages, home
 
 
 def _render_pages(pages: list[Page]) -> str:
@@ -204,7 +221,8 @@ async def research_company(app, domain: str) -> Company:
             company = Company(domain=domain, low_data=True)
             db.add(company)
             await db.flush()
-        pages = await _gather_pages(db, company, app)
+        pages, home = await _gather_pages(db, company, app)
+        previous_tech = await tech_names(db, company)
         by_url = {page.url: page for page in pages}
 
         raw: dict[str, Any] = {}
@@ -253,6 +271,9 @@ async def research_company(app, domain: str) -> Company:
             )
 
         await store_signals(db, company, raw.get("signals") or [], by_url, thresholds, now, settings)
+
+        await add_hiring(db, company, deps, settings, thresholds, now)
+        await add_tech(db, company, deps, settings, thresholds, now, home, previous_tech)
 
         for item in raw.get("contacts") or []:
             if not isinstance(item, dict) or not clean_text(item.get("role")):
@@ -308,6 +329,7 @@ async def create_company(
             False,
             request.app.state.deps.clock,
             request.app.state.settings,
+            user,
         )
 
 
@@ -328,4 +350,5 @@ async def get_company(
             include_unverified,
             request.app.state.deps.clock,
             request.app.state.settings,
+            user,
         )

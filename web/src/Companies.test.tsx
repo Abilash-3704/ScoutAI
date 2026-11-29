@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Companies } from "./Companies";
+import { renderWithToasts } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -26,9 +27,12 @@ const company = (over: Record<string, unknown> = {}) => ({
   last_researched_at: "2026-01-01T00:00:00Z",
   facts: [fact()],
   signals: [],
+  open_roles: [],
+  tech_stack: [],
   unverified_count: 1,
   pages: [],
   suggested_contacts: [],
+  latest_match: null,
   ...over,
 });
 
@@ -70,7 +74,7 @@ async function research(domain = "acme.example") {
 
 test("researching a domain shows verified facts with a link to their source and the evidence", async () => {
   const requests = stubApi(company());
-  render(<Companies />);
+  renderWithToasts(<Companies />);
 
   await research();
 
@@ -84,7 +88,7 @@ test("researching a domain shows verified facts with a link to their source and 
 
 test("unverified facts are hidden until the toggle is switched on", async () => {
   stubApi(company(), [unverifiedFact]);
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
   await screen.findByText("Acme");
 
@@ -100,10 +104,32 @@ test("unverified facts are hidden until the toggle is switched on", async () => 
 
 test("a company with little data is labelled low data", async () => {
   stubApi(company({ low_data: true }));
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
 
   expect(await screen.findByText("low data")).toBeTruthy();
+});
+
+test("the most recent match is shown with its search query, ICP and scores", async () => {
+  stubApi(
+    company({
+      latest_match: {
+        query: "fintechs in Germany",
+        icp_name: "DACH fintech",
+        score: 88,
+        fit_score: 80,
+        timing_score: 100,
+        explanation: "Located in Germany.",
+      },
+    }),
+  );
+  renderWithToasts(<Companies />);
+  await research();
+
+  expect(await screen.findByText("Score 88")).toBeTruthy();
+  expect(screen.getByText(/fintechs in Germany/)).toBeTruthy();
+  expect(screen.getByText(/using ICP DACH fintech/)).toBeTruthy();
+  expect(screen.getByText("Located in Germany.")).toBeTruthy();
 });
 
 test("suggested contacts show a name and link only when one was found", async () => {
@@ -115,7 +141,7 @@ test("suggested contacts show a name and link only when one was found", async ()
       ],
     }),
   );
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
 
   expect(await screen.findByText("Head of Sales")).toBeTruthy();
@@ -161,7 +187,7 @@ test("signals show a timeline with date, strength, recency, quote and source lin
       ],
     }),
   );
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
 
   expect(await screen.findByText("Series A of $10M")).toBeTruthy();
@@ -180,7 +206,7 @@ test("signals show a timeline with date, strength, recency, quote and source lin
 
 test("without signals the timeline says so", async () => {
   stubApi(company());
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
 
   expect(await screen.findByText("No verified signals yet.")).toBeTruthy();
@@ -191,8 +217,61 @@ test("a research error is shown", async () => {
     "fetch",
     vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ detail: "No language model is configured." }) })),
   );
-  render(<Companies />);
+  renderWithToasts(<Companies />);
   await research();
 
   expect((await screen.findByRole("alert")).textContent).toContain("No language model is configured.");
+});
+
+test("open roles and tech stack are shown with their sources", async () => {
+  stubApi(
+    company({
+      open_roles: [
+        {
+          id: 11,
+          title: "Senior Backend Engineer",
+          location: "Berlin",
+          posting_url: "https://boards.greenhouse.io/acme/jobs/1",
+          source_url: "https://boards.greenhouse.io/acme",
+          evidence: "Senior Backend Engineer \u2014 Berlin \u2014 https://boards.greenhouse.io/acme/jobs/1",
+          state: "verified",
+        },
+      ],
+      tech_stack: [
+        {
+          id: 12,
+          name: "Stripe",
+          source_url: "https://acme.example/#tech-stack",
+          evidence: "https://js.stripe.com/v3/",
+          state: "verified",
+        },
+      ],
+    }),
+  );
+  renderWithToasts(<Companies />);
+
+  await research();
+
+  expect(await screen.findByText("Hiring")).toBeTruthy();
+  const role = screen.getByRole("link", { name: "Senior Backend Engineer" });
+  expect(role.getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/1");
+  expect(screen.getByText("Berlin")).toBeTruthy();
+  expect(screen.getByText("https://boards.greenhouse.io/acme").getAttribute("href")).toBe(
+    "https://boards.greenhouse.io/acme",
+  );
+  expect(screen.getByText("Tech stack")).toBeTruthy();
+  expect(screen.getByText("Stripe")).toBeTruthy();
+  expect(screen.getByText(/js\.stripe\.com\/v3/)).toBeTruthy();
+  expect(screen.getByText("https://acme.example/#tech-stack")).toBeTruthy();
+});
+
+test("a company without open roles or detected tech shows neither section", async () => {
+  stubApi(company());
+  renderWithToasts(<Companies />);
+
+  await research();
+
+  await screen.findByText("Acme");
+  expect(screen.queryByText("Hiring")).toBeNull();
+  expect(screen.queryByText("Tech stack")).toBeNull();
 });

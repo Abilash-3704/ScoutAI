@@ -1,6 +1,8 @@
 import { FormEvent, useState } from "react";
 
-import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "./ui";
+import { AccountPanel } from "./AccountPanel";
+import { useToast } from "./Toast";
+import { Badge, Button, Card, Field, Input, PageHeader } from "./ui";
 
 type Fact = {
   id: number;
@@ -35,15 +37,38 @@ const SIGNAL_LABELS: Record<string, string> = {
   award_event: "Award / event",
 };
 
+type OpenRole = {
+  id: number;
+  title: string;
+  location: string;
+  posting_url: string;
+  source_url: string;
+  evidence: string;
+};
+
+type Tech = { id: number; name: string; source_url: string; evidence: string };
+
 type Contact = { role: string; name: string | null; public_url: string | null; source_url: string | null };
 
+type LatestMatch = {
+  query: string;
+  icp_name: string | null;
+  score: number;
+  fit_score: number;
+  timing_score: number;
+  explanation: string;
+};
+
 type Company = {
+  latest_match: LatestMatch | null;
   id: number;
   domain: string;
   name: string | null;
   low_data: boolean;
   facts: Fact[];
   signals: Signal[];
+  open_roles: OpenRole[];
+  tech_stack: Tech[];
   unverified_count: number;
   suggested_contacts: Contact[];
 };
@@ -56,6 +81,7 @@ const KIND_LABELS: Record<string, string> = {
   size_estimate: "Size estimate",
   founding_year: "Founded",
   leadership: "Leadership",
+  stage: "Stage",
 };
 
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
@@ -131,16 +157,44 @@ function SignalRow({ signal }: { signal: Signal }) {
   );
 }
 
+function OpenRoleRow({ role }: { role: OpenRole }) {
+  return (
+    <li className="border-b border-line py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2">
+        {safeHref(role.posting_url) ? (
+          <a className="text-sm font-medium underline" href={role.posting_url} target="_blank" rel="noreferrer">
+            {role.title}
+          </a>
+        ) : (
+          <span className="text-sm font-medium">{role.title}</span>
+        )}
+        {role.location && <span className="text-sm text-ink-soft">{role.location}</span>}
+      </div>
+    </li>
+  );
+}
+
+function TechRow({ tech }: { tech: Tech }) {
+  return (
+    <li className="border-b border-line py-3 last:border-b-0">
+      <p className="text-sm font-medium">{tech.name}</p>
+      <blockquote className="mt-1 break-all border-l-2 border-line pl-3 text-sm text-ink-soft">
+        &ldquo;{tech.evidence}&rdquo;
+      </blockquote>
+      <SourceLink url={tech.source_url} />
+    </li>
+  );
+}
+
 export function Companies() {
   const [domain, setDomain] = useState("");
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   async function research(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setBusy(true);
     setShowUnverified(false);
     try {
@@ -152,13 +206,13 @@ export function Companies() {
       const body = await r.json().catch(() => null);
       if (!r.ok) {
         setCompany(null);
-        setError(typeof body?.detail === "string" ? body.detail : "Research failed; try again");
+        toast.error(typeof body?.detail === "string" ? body.detail : "Research failed; try again");
         return;
       }
       setCompany(body as Company);
     } catch {
       setCompany(null);
-      setError("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again");
     } finally {
       setBusy(false);
     }
@@ -169,7 +223,7 @@ export function Companies() {
     setShowUnverified(checked);
     const r = await fetch(`/api/v1/companies/${company.id}${checked ? "?include_unverified=true" : ""}`);
     if (r.ok) setCompany((await r.json()) as Company);
-    else setError("Could not reload facts");
+    else toast.error("Could not reload facts");
   }
 
   return (
@@ -183,7 +237,6 @@ export function Companies() {
           {busy ? "Researching..." : "Research"}
         </Button>
       </form>
-      {error && <Alert>{error}</Alert>}
       {company && (
         <div className="flex flex-col gap-6">
           <div className="flex items-center gap-3">
@@ -191,6 +244,24 @@ export function Companies() {
             <span className="text-sm text-ink-soft">{company.domain}</span>
             {company.low_data && <Badge>low data</Badge>}
           </div>
+          {company.latest_match && (
+            <Card>
+              <h3 className="mb-1 text-base font-bold">Most recent match</h3>
+              <p className="text-sm text-ink-soft">
+                From the search "{company.latest_match.query}"
+                {company.latest_match.icp_name && ` using ICP ${company.latest_match.icp_name}`}
+              </p>
+              <p className="mt-2 text-sm">
+                <strong>Score {company.latest_match.score}</strong>
+                <span className="text-ink-soft">
+                  {" "}
+                  · Fit {company.latest_match.fit_score} · Timing {company.latest_match.timing_score}
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-ink-soft">{company.latest_match.explanation}</p>
+            </Card>
+          )}
+          <AccountPanel companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-base font-bold">Profile</h3>
@@ -226,6 +297,30 @@ export function Companies() {
               </ul>
             )}
           </Card>
+          {company.open_roles.length > 0 && (
+            <Card>
+              <h3 className="mb-2 text-base font-bold">Hiring</h3>
+              <ul>
+                {company.open_roles.map((r) => (
+                  <OpenRoleRow key={r.id} role={r} />
+                ))}
+              </ul>
+              <div className="mt-2">
+                <span className="text-xs text-ink-soft">Source </span>
+                <SourceLink url={company.open_roles[0].source_url} />
+              </div>
+            </Card>
+          )}
+          {company.tech_stack.length > 0 && (
+            <Card>
+              <h3 className="mb-2 text-base font-bold">Tech stack</h3>
+              <ul>
+                {company.tech_stack.map((t) => (
+                  <TechRow key={t.id} tech={t} />
+                ))}
+              </ul>
+            </Card>
+          )}
           {company.suggested_contacts.length > 0 && (
             <Card>
               <h3 className="mb-2 text-base font-bold">Suggested contacts</h3>

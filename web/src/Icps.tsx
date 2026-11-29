@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 
+import { useToast } from "./Toast";
 import { Alert, Badge, Button, Card, Chip, Field, Input, PageHeader, Textarea } from "./ui";
 
 const SIGNALS = [
@@ -68,13 +69,12 @@ function Editor({
   );
   const [fit, setFit] = useState(String(icp.fit_weight));
   const [timing, setTiming] = useState(String(icp.timing_weight));
-  const [status, setStatus] = useState<string | null>(null);
+  const toast = useToast();
   const total = Number(fit) + Number(timing);
   const weightsOk = Number.isInteger(Number(fit)) && Number.isInteger(Number(timing)) && total === 100;
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    setStatus(null);
     const edited = {
       name,
       filters: {
@@ -91,11 +91,11 @@ function Editor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(edited),
       });
-      if (!r.ok) return setStatus(await errorMessage(r, "Could not save the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not save the ICP"));
       onSaved((await r.json()) as Icp);
-      setStatus("Saved");
+      toast.success("ICP saved");
     } catch {
-      setStatus("Could not save the ICP");
+      toast.error("Could not save the ICP");
     }
   }
 
@@ -150,11 +150,6 @@ function Editor({
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>
-          {status && (
-            <p role="status" className="text-sm text-ink-soft">
-              {status}
-            </p>
-          )}
         </div>
       </form>
     </Card>
@@ -167,19 +162,18 @@ export function Icps() {
   const [justCreated, setJustCreated] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/icps")
       .then((r) => (r.ok ? (r.json() as Promise<Icp[]>) : null))
       .then((body) => body && setIcps(body))
-      .catch(() => setError("Could not load your ICPs"));
-  }, []);
+      .catch(() => toast.error("Could not load your ICPs"));
+  }, [toast]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     setCreating(true);
     try {
       const r = await fetch("/api/v1/icps", {
@@ -187,7 +181,7 @@ export function Icps() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description }),
       });
-      if (!r.ok) return setError(await errorMessage(r, "Could not create the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not create the ICP"));
       const created = (await r.json()) as Icp;
       setIcps((prev) => [...prev, created]);
       setEditingId(created.id);
@@ -195,21 +189,21 @@ export function Icps() {
       setName("");
       setDescription("");
     } catch {
-      setError("Could not create the ICP");
+      toast.error("Could not create the ICP");
     } finally {
       setCreating(false);
     }
   }
 
   async function remove(icp: Icp) {
-    setError(null);
     try {
       const r = await fetch(`/api/v1/icps/${icp.id}`, { method: "DELETE" });
-      if (!r.ok) return setError(await errorMessage(r, "Could not delete the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not delete the ICP"));
       setIcps((prev) => prev.filter((i) => i.id !== icp.id));
       if (editingId === icp.id) setEditingId(null);
+      toast.success("ICP deleted");
     } catch {
-      setError("Could not delete the ICP");
+      toast.error("Could not delete the ICP");
     }
   }
 
@@ -234,11 +228,6 @@ export function Icps() {
           Create ICP
         </Button>
       </form>
-      {error && (
-        <div className="mb-6">
-          <Alert>{error}</Alert>
-        </div>
-      )}
       {editing && (
         <div className="mb-8">
           <Editor

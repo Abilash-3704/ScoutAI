@@ -1,10 +1,13 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Building2, LogOut, Target, UserRound } from "lucide-react";
+import { Building2, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
-import { Alert, Badge, Button, Field, Input } from "./ui";
+import { Searches } from "./Searches";
+import { Settings } from "./Settings";
+import { ToastProvider, useToast } from "./Toast";
+import { Badge, Button, Field, Input } from "./ui";
 
 type User = { id: number; email: string };
 
@@ -64,12 +67,11 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const label = mode === "login" ? "Log in" : "Sign up";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
     const r = await fetch(`/api/v1/auth/${mode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -77,7 +79,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
     });
     const body = await r.json().catch(() => null);
     if (r.ok) return onAuthenticated(body as User);
-    setError(typeof body?.detail === "string" ? body.detail : "Check your email and password (8+ characters)");
+    toast.error(typeof body?.detail === "string" ? body.detail : "Check your email and password (8+ characters)");
   }
 
   return (
@@ -104,7 +106,6 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
               />
               Remember me
             </label>
-            {error && <Alert>{error}</Alert>}
             <Button type="submit" className="h-12">
               {label}
             </Button>
@@ -130,16 +131,18 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps" | "companies";
+type Section = "profile" | "icps" | "searches" | "companies" | "settings";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "icps", label: "ICPs", icon: Target },
+  { id: "searches", label: "Search", icon: Search },
   { id: "companies", label: "Companies", icon: Building2 },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
-  const [status, setStatus] = useState("checking...");
+  const toast = useToast();
   const [section, setSection] = useState<Section>("profile");
 
   useEffect(() => {
@@ -151,9 +154,8 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         }
         return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
       })
-      .then((body: { status: string } | null) => body && setStatus(body.status))
-      .catch(() => setStatus("unreachable"));
-  }, [onUnauthorized]);
+      .catch(() => toast.error("Could not reach the API"));
+  }, [onUnauthorized, toast]);
 
   async function logout() {
     await fetch("/api/v1/auth/logout", { method: "POST" });
@@ -186,20 +188,19 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
           <p className="truncate text-xs text-ink-soft" title={user.email}>
             {user.email}
           </p>
-          <p className="text-xs text-ink-faint">API: {status}</p>
           <Button variant="secondary" className="h-9 self-start" onClick={logout}>
             <LogOut size={14} /> Log out
           </Button>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : <Companies />}</div>
+        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches /> : section === "settings" ? <Settings /> : <Companies />}</div>
       </main>
     </div>
   );
 }
 
-export function App() {
+function AppShell() {
   // undefined = still checking, null = not logged in
   const [user, setUser] = useState<User | null | undefined>(undefined);
 
@@ -215,4 +216,12 @@ export function App() {
   if (user === undefined) return <main className="p-8 text-ink-soft">Loading...</main>;
   if (user === null) return <Login onAuthenticated={setUser} />;
   return <Home user={user} onUnauthorized={loggedOut} />;
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
+  );
 }

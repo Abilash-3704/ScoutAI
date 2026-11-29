@@ -5,22 +5,26 @@ from datetime import UTC, datetime
 from typing import Any
 
 from scout.fetching import extract_links, html_to_text
-from scout.ports import FetchedPage
+from scout.ports import FeedEntry, FetchedPage, GitHubOrg, JobBoardListing
 
 
 class FakeSearchProvider:
     def __init__(self) -> None:
         self.results: dict[str, list[dict[str, Any]]] = {}
         self.queries: list[str] = []
+        self.errors: dict[str, Exception] = {}
 
     async def search(self, query: str, limit: int) -> list[dict[str, Any]]:
         self.queries.append(query)
+        if query in self.errors:
+            raise self.errors[query]
         return self.results.get(query, [])[:limit]
 
 
 class FakeFetcher:
     def __init__(self) -> None:
         self.pages: dict[str, str] = {}
+        self.headers: dict[str, dict[str, str]] = {}  # response headers by URL
         self.calls: list[str] = []
 
     async def fetch(self, url: str) -> str:
@@ -32,9 +36,48 @@ class FakeFetcher:
     async def fetch_page(self, url: str) -> FetchedPage:
         """Pages may be plain text or saved HTML (then text and links are extracted)."""
         body = await self.fetch(url)
+        headers = self.headers.get(url, {})
         if "<" in body[:200]:
-            return FetchedPage(html_to_text(body), extract_links(body, url))
-        return FetchedPage(body, [])
+            return FetchedPage(html_to_text(body), extract_links(body, url), body, headers)
+        return FetchedPage(body, [], "", headers)
+
+
+class FakeJobBoard:
+    """`listings` by slug; slugs in `failing` raise, like a board that is down."""
+
+    def __init__(self) -> None:
+        self.listings: dict[str, JobBoardListing] = {}
+        self.failing: set[str] = set()
+        self.slugs: list[str] = []
+
+    async def open_roles(self, slug: str) -> JobBoardListing | None:
+        self.slugs.append(slug)
+        if slug in self.failing:
+            raise RuntimeError("job board unavailable")
+        return self.listings.get(slug)
+
+
+class FakeGitHub:
+    def __init__(self) -> None:
+        self.orgs: dict[str, GitHubOrg] = {}
+
+    async def organization(self, slug: str) -> GitHubOrg | None:
+        return self.orgs.get(slug)
+
+
+class FakeFeedReader:
+    """`feeds` by URL; URLs in `failing` raise, like a feed that is down."""
+
+    def __init__(self) -> None:
+        self.feeds: dict[str, list[FeedEntry]] = {}
+        self.failing: set[str] = set()
+        self.urls: list[str] = []
+
+    async def entries(self, url: str) -> list[FeedEntry]:
+        self.urls.append(url)
+        if url in self.failing:
+            raise RuntimeError("feed unavailable")
+        return self.feeds.get(url, [])
 
 
 class FakeLlmClient:
@@ -42,12 +85,21 @@ class FakeLlmClient:
         self.responses: list[dict[str, Any]] = []
         self.prompts: list[str] = []
         self.models: list[str | None] = []
+        self.rules: list[tuple[str, dict[str, Any]]] = []
+
+    def when(self, prompt_contains: str, response: dict[str, Any]) -> None:
+        """Answer any prompt containing the text, ahead of the FIFO `responses` (order-proof
+        for parallel work)."""
+        self.rules.append((prompt_contains, response))
 
     async def complete_json(
         self, prompt: str, schema: dict[str, Any], model: str | None = None
     ) -> dict[str, Any]:
         self.prompts.append(prompt)
         self.models.append(model)
+        for marker, response in self.rules:
+            if marker in prompt:
+                return response
         return self.responses.pop(0) if self.responses else {}
 
 

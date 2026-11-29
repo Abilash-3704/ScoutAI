@@ -312,7 +312,7 @@ async def test_the_extraction_prompt_contains_the_saved_pages_and_records_its_ve
 
     assert "Acme builds payroll software" in fakes.llm.prompts[0]
     assert f"https://{d}/" in fakes.llm.prompts[0]
-    assert body["prompt_version"] == "company_extract.v2"
+    assert body["prompt_version"] == "company_extract.v3"
     assert fakes.llm.models == ["claude-sonnet-5-5"]
 
 

@@ -185,5 +185,10 @@ class PoliteFetcher:
             raise FetchError(f"{url} is not a text page")
         body = response.text[:MAX_BYTES]
         if "html" in content_type or "<" in body[:200]:
-            return FetchedPage(html_to_text(body), extract_links(body, str(response.url)))
+            return FetchedPage(
+                html_to_text(body),
+                extract_links(body, str(response.url)),
+                body,
+                {name.lower(): value for name, value in response.headers.items()},
+            )
         return FetchedPage(body, [])
