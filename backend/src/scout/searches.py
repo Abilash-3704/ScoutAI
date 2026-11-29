@@ -2,7 +2,7 @@
 
 Stages: plan (LLM -> 10-20 search queries) -> discover (SearchProvider -> candidate domains,
 deduped by normalized domain) -> research each Company in parallel. Every Company a Search
-finds becomes a Match (scores arrive with a later ticket and live only on Matches). One failed
+finds becomes a Match, scored against the ICP (scores live only on Matches). One failed
 Company never fails the Search. Progress streams over SSE, authenticated by the session cookie.
 
 Searches and Matches belong to one user; the Companies they point at are shared research
@@ -10,6 +10,7 @@ Searches and Matches belong to one user; the Companies they point at are shared 
 
 import asyncio
 import json
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -35,6 +36,7 @@ from scout.search_providers import SearchNotConfigured
 PROMPT_NAME = "query_plan"
 MAX_PLANNED_QUERIES = 20
 FINISHED = ("completed", "failed")
+log = logging.getLogger(__name__)
 
 
 class Search(Base):
@@ -73,6 +75,12 @@ class Match(Base):
     explanation: Mapped[str | None] = mapped_column(Text)
     breakdown: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    def apply_scored(self, scored) -> None:
+        """Record a Company's score (scores live only on Matches)."""
+        self.fit_score, self.timing_score = scored.fit, scored.timing
+        self.score, self.explanation = scored.overall, scored.explanation
+        self.breakdown = scored.breakdown
 
 
 class SearchIn(BaseModel):
@@ -237,9 +245,14 @@ async def _discover(app, queries: list[str], count: int, user_id: int) -> list[s
             domain = normalize_domain(str(result.get("url", "")))
             if domain and domain not in domains:
                 domains.append(domain)
+    return (await _without_exclusions(app, user_id, domains))[:count]
+
+
+async def _without_exclusions(app, user_id: int, domains: list[str]) -> list[str]:
+    """`domains` minus this user's Exclusions (silently)."""
     async with app.state.db() as db:
         excluded = await exclusions_for(db, user_id, domains)
-    return [d for d in domains if d not in excluded][:count]
+    return [d for d in domains if d not in excluded]
 
 
 def _interleave(search_domains: list[str], feed_domains: list[str]) -> list[str]:
@@ -280,9 +293,7 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
                 icp = await db.get(Icp, search.icp_id) if search.icp_id is not None else None
                 company = await db.get(Company, match.company_id)
                 scored = await score_company(db, company, icp, deps.clock.now(), settings)
-                match.fit_score, match.timing_score = scored.fit, scored.timing
-                match.score, match.explanation = scored.overall, scored.explanation
-                match.breakdown = scored.breakdown
+                match.apply_scored(scored)
                 await db.commit()
             await _set_match(app, match_id, "done")
         except Exception as exc:
@@ -292,7 +303,20 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
 
 
 async def run_search(ctx: dict[str, Any], search_id: int) -> None:
+    """The job. Whatever goes wrong, the Search ends `failed` (never stuck `running`), so the
+    event stream always reaches `done`."""
     app = ctx["app"]
+    try:
+        await _run_search(app, search_id)
+    except Exception:
+        log.exception("search %s crashed", search_id)
+        async with app.state.db() as db:
+            search = await db.get(Search, search_id)
+            if search is not None and search.status not in FINISHED:
+                await _fail(db, search, "Search failed unexpectedly.", app.state.deps.clock.now())
+
+
+async def _run_search(app, search_id: int) -> None:
     settings, deps = app.state.settings, app.state.deps
     async with app.state.db() as db:
         search = await db.get(Search, search_id)
@@ -308,14 +332,21 @@ async def run_search(ctx: dict[str, Any], search_id: int) -> None:
             search.planned_queries = queries
             await db.commit()
             feed_domains = await discover_from_feeds(app, search.query)
-            excluded_feed = await exclusions_for(db, search.user_id, feed_domains)
-            feed_domains = [d for d in feed_domains if d not in excluded_feed]
+            feed_domains = await _without_exclusions(app, search.user_id, feed_domains)
             try:
                 domains = await _discover(app, queries, search.count, search.user_id)
-            except Exception:
+            except Exception as exc:
                 if not feed_domains:
                     raise
                 domains = []
+                # Keep going on the feed candidates, but tell the user web discovery is missing.
+                known = isinstance(exc, (RuntimeError, SearchNotConfigured))
+                search.error = (
+                    f"Web search did not run ({exc}); results come from funding feeds only."
+                    if known
+                    else "Web search failed; results come from funding feeds only."
+                )
+                await db.commit()
             domains = _interleave(domains, feed_domains)[: search.count]
         except (LlmError, SearchNotConfigured) as exc:
             await _fail(db, search, str(exc), deps.clock.now())

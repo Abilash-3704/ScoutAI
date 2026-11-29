@@ -156,6 +156,8 @@ class AccountPatch(BaseModel):
     def not_dismissed_here(self):
         if self.status == AccountStatus.dismissed:
             raise ValueError("dismiss a Company with a reason through the dismiss action")
+        if self.status == AccountStatus.approved:
+            raise ValueError("a Company is approved by approving a Draft, not by setting a status")
         return self
 
 
@@ -221,6 +223,34 @@ async def get_account(company_id: int, request: Request, user: User = Depends(cu
         return await _account_json(db, account)
 
 
+async def _remove_dismissal_exclusion(db, user: User, account: Account) -> None:
+    """Undoing a dismissal removes the exclusion that dismissal created, if it created one."""
+    last_dismissal = await db.scalar(
+        select(func.max(AccountEvent.id)).where(
+            AccountEvent.account_id == account.id, AccountEvent.kind == "dismissed"
+        )
+    )
+    added = await db.scalar(
+        select(AccountEvent).where(
+            AccountEvent.account_id == account.id,
+            AccountEvent.kind == "exclusion_added",
+            AccountEvent.id > (last_dismissal or 0),
+        )
+    )
+    if added is None:
+        return
+    entry = await db.scalar(
+        select(Exclusion).where(
+            Exclusion.user_id == user.id,
+            Exclusion.kind == ExclusionKind.domain.value,
+            Exclusion.value == added.detail,
+        )
+    )
+    if entry is not None:
+        await db.delete(entry)
+    await db.delete(added)
+
+
 @router.patch("/accounts/{company_id}")
 async def update_account(
     company_id: int, body: AccountPatch, request: Request, user: User = Depends(current_user)
@@ -229,6 +259,8 @@ async def update_account(
     async with request.app.state.db() as db:
         account = await _account(db, user, company_id)
         if body.status is not None and body.status != account.status:
+            if account.status == AccountStatus.dismissed:
+                await _remove_dismissal_exclusion(db, user, account)
             db.add(_event(account, now, "status_change", account.status, body.status.value))
             account.status = body.status.value
             account.dismissal_reason = account.dismissal_note = None
@@ -253,7 +285,9 @@ async def dismiss_account(
         account.dismissal_note = body.note
         if body.reason in EXCLUDING_REASONS:
             company = await db.get(Company, company_id)
-            await _add_exclusion(db, user, ExclusionKind.domain, company.domain)
+            _, created = await _add_exclusion(db, user, ExclusionKind.domain, company.domain)
+            if created:  # remembered so that undoing the dismissal removes only this one
+                db.add(_event(account, now, "exclusion_added", detail=company.domain))
         await db.commit()
         return await _account_json(db, account)
 

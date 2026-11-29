@@ -13,7 +13,8 @@ export const DISMISSAL_REASONS = [
   "other",
 ] as const;
 
-const STATUSES = ["new", "reviewing", "approved", "contacted"] as const;
+// "approved" is set by approving a Draft, never chosen here.
+const STATUSES = ["new", "reviewing", "contacted"] as const;
 
 const label = (s: string) => s.replace(/_/g, " ");
 
@@ -38,6 +39,7 @@ type Account = {
 function describe(a: Activity) {
   if (a.kind === "status_change") return `Status ${a.from_status} to ${a.to_status}`;
   if (a.kind === "dismissed") return `Dismissed (${a.detail})`;
+  if (a.kind === "exclusion_added") return `Added ${a.detail} to your exclusions`;
   return "Notes updated";
 }
 
@@ -99,6 +101,11 @@ export function AccountPanel({ companyId }: { companyId: number }) {
             onChange={(e) => e.target.value && send("PATCH", "", { status: e.target.value })}
           >
             {dismissed && <option value="">dismissed</option>}
+            {account.status === "approved" && (
+              <option value="approved" disabled>
+                approved
+              </option>
+            )}
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {s}

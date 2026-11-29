@@ -193,6 +193,9 @@ export function Searches() {
             {search.status === "completed" &&
               `Done: ${search.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`}
           </p>
+          {search.status === "completed" && search.error && (
+            <p className="text-sm text-ink-soft">{search.error}</p>
+          )}
           {search.status === "failed" && <Alert>{search.error ?? "The search failed; try again"}</Alert>}
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Sort by">

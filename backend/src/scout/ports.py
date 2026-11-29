@@ -37,6 +37,7 @@ class JobBoardListing:
     board: str  # "Greenhouse", "Lever" or "Ashby"
     url: str  # the public board page
     roles: list[OpenRole] = field(default_factory=list)
+    raw: str = ""  # the board's raw API response; roles are verified against it
 
 
 class JobBoard(Protocol):
@@ -58,6 +59,7 @@ class GitHubOrg:
     url: str
     homepage: str | None  # the website the organization lists, used to confirm it is the Company
     repos: list[GitHubRepo] = field(default_factory=list)
+    raw: str = ""  # the raw repos API response; languages are verified against it
 
 
 class GitHub(Protocol):
