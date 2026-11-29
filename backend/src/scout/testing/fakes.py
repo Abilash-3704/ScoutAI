@@ -12,9 +12,12 @@ class FakeSearchProvider:
     def __init__(self) -> None:
         self.results: dict[str, list[dict[str, Any]]] = {}
         self.queries: list[str] = []
+        self.errors: dict[str, Exception] = {}
 
     async def search(self, query: str, limit: int) -> list[dict[str, Any]]:
         self.queries.append(query)
+        if query in self.errors:
+            raise self.errors[query]
         return self.results.get(query, [])[:limit]
 
 
@@ -42,12 +45,21 @@ class FakeLlmClient:
         self.responses: list[dict[str, Any]] = []
         self.prompts: list[str] = []
         self.models: list[str | None] = []
+        self.rules: list[tuple[str, dict[str, Any]]] = []
+
+    def when(self, prompt_contains: str, response: dict[str, Any]) -> None:
+        """Answer any prompt containing the text, ahead of the FIFO `responses` (order-proof
+        for parallel work)."""
+        self.rules.append((prompt_contains, response))
 
     async def complete_json(
         self, prompt: str, schema: dict[str, Any], model: str | None = None
     ) -> dict[str, Any]:
         self.prompts.append(prompt)
         self.models.append(model)
+        for marker, response in self.rules:
+            if marker in prompt:
+                return response
         return self.responses.pop(0) if self.responses else {}
 
 

@@ -5,12 +5,14 @@ sessionmaker. In production ``ArqJobQueue`` pushes to Redis and the worker
 process runs the job; in tests ``InlineJobQueue`` runs it immediately.
 """
 
+from types import SimpleNamespace
 from typing import Any, Protocol
 
 from arq.connections import ArqRedis, RedisSettings, create_pool
 
 from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker
+from scout.searches import run_search
 
 
 async def record_heartbeat(ctx: dict[str, Any], note: str) -> None:
@@ -19,7 +21,7 @@ async def record_heartbeat(ctx: dict[str, Any], note: str) -> None:
         await session.commit()
 
 
-JOBS = [record_heartbeat]
+JOBS = [record_heartbeat, run_search]
 
 
 class JobQueue(Protocol):
@@ -56,6 +58,15 @@ async def _worker_startup(ctx: dict[str, Any]) -> None:
     settings = Settings()
     ctx["engine"] = make_engine(settings.database_url)
     ctx["db"] = make_sessionmaker(ctx["engine"])
+    # Jobs reach settings and ports the way request handlers do: through `app.state`.
+    from scout.wiring import build_dependencies
+
+    queue = ArqJobQueue(settings.redis_url)
+    ctx["app"] = SimpleNamespace(
+        state=SimpleNamespace(
+            db=ctx["db"], settings=settings, deps=build_dependencies(settings, queue)
+        )
+    )
 
 
 async def _worker_shutdown(ctx: dict[str, Any]) -> None:
