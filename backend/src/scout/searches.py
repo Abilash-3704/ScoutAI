@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Mapped, mapped_column
@@ -27,6 +27,7 @@ from scout.db import Base, User
 from scout.icps import Icp
 from scout.llm import LlmError
 from scout.prompts import load_prompt
+from scout.scoring import score_company
 from scout.search_providers import SearchNotConfigured
 
 PROMPT_NAME = "query_plan"
@@ -63,6 +64,12 @@ class Match(Base):
     # pending -> researching -> done | failed
     status: Mapped[str] = mapped_column(String(20))
     error: Mapped[str | None] = mapped_column(Text)
+    # Scores live on Matches only (docs/adr/0002-match-scoring-formula.md); null until scored.
+    fit_score: Mapped[int | None] = mapped_column(Integer)
+    timing_score: Mapped[int | None] = mapped_column(Integer)
+    score: Mapped[int | None] = mapped_column(Integer)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    breakdown: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -79,6 +86,7 @@ class SearchIn(BaseModel):
 
 
 def _match_json(match: Match, company: Company) -> dict:
+    attributes = (match.breakdown or {}).get("attributes", {})
     return {
         "id": match.id,
         "company_id": company.id,
@@ -87,7 +95,74 @@ def _match_json(match: Match, company: Company) -> dict:
         "low_data": company.low_data,
         "status": match.status,
         "error": match.error,
+        "fit_score": match.fit_score,
+        "timing_score": match.timing_score,
+        "score": match.score,
+        "explanation": match.explanation,
+        "breakdown": match.breakdown,
+        "location": attributes.get("location"),
+        "size": attributes.get("size"),
+        "stage": attributes.get("stage"),
+        "signal_types": attributes.get("signal_types", []),
     }
+
+
+async def latest_match_json(db, company_id: int, user_id: int) -> dict | None:
+    """The user's most recent Match for a Company, labelled with its Search's ICP and query.
+    Only the user's own Matches are ever visible."""
+    row = (
+        await db.execute(
+            select(Match, Search, Icp.name)
+            .join(Search, Search.id == Match.search_id)
+            .outerjoin(Icp, Icp.id == Search.icp_id)
+            .where(
+                Match.company_id == company_id,
+                Search.user_id == user_id,
+                Match.score.is_not(None),
+            )
+            .order_by(Match.created_at.desc(), Match.id.desc())
+            .limit(1)
+        )
+    ).first()
+    if row is None:
+        return None
+    match, search, icp_name = row
+    return {
+        "match_id": match.id,
+        "search_id": search.id,
+        "query": search.query,
+        "icp_id": search.icp_id,
+        "icp_name": icp_name,
+        "fit_score": match.fit_score,
+        "timing_score": match.timing_score,
+        "score": match.score,
+        "explanation": match.explanation,
+        "created_at": match.created_at,
+    }
+
+
+SORT_KEYS = {"score": "score", "fit": "fit_score", "timing": "timing_score"}
+
+
+def _text_filter(value: str | None, actual: str | None) -> bool:
+    return value is None or (actual is not None and value.strip().lower() in actual.lower())
+
+
+def _filtered_sorted(matches: list[dict], sort: str, filters: dict) -> list[dict]:
+    kept = [
+        m
+        for m in matches
+        if _text_filter(filters["location"], m["location"])
+        and _text_filter(filters["size"], m["size"])
+        and _text_filter(filters["stage"], m["stage"])
+        and (filters["signal_type"] is None or filters["signal_type"] in m["signal_types"])
+        and (filters["min_score"] is None or (m["score"] or 0) >= filters["min_score"])
+    ]
+    key = SORT_KEYS.get(sort)
+    if key is None:
+        return kept  # creation order
+    # Highest first; Matches that are not scored yet go last.
+    return sorted(kept, key=lambda m: (m[key] is None, -(m[key] or 0)))
 
 
 async def _matches_json(db, search_id: int) -> list[dict]:
@@ -183,6 +258,16 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
                 )
             if not reusable:
                 await research_company(app, domain)
+            async with app.state.db() as db:
+                match = await db.get(Match, match_id)
+                search = await db.get(Search, match.search_id)
+                icp = await db.get(Icp, search.icp_id) if search.icp_id is not None else None
+                company = await db.get(Company, match.company_id)
+                scored = await score_company(db, company, icp, deps.clock.now(), settings)
+                match.fit_score, match.timing_score = scored.fit, scored.timing
+                match.score, match.explanation = scored.overall, scored.explanation
+                match.breakdown = scored.breakdown
+                await db.commit()
             await _set_match(app, match_id, "done")
         except Exception as exc:
             detail = getattr(exc, "detail", None) if hasattr(exc, "status_code") else None
@@ -294,10 +379,32 @@ async def list_searches(request: Request, user: User = Depends(current_user)):
 
 
 @router.get("/{search_id}")
-async def get_search(search_id: int, request: Request, user: User = Depends(current_user)):
+async def get_search(
+    search_id: int,
+    request: Request,
+    sort: str | None = None,
+    signal_type: str | None = None,
+    location: str | None = None,
+    size: str | None = None,
+    stage: str | None = None,
+    min_score: int | None = None,
+    user: User = Depends(current_user),
+):
+    """Matches in creation order, or `sort=score|fit|timing` (highest first), optionally
+    filtered by Signal type, location/size/stage text and a minimum overall score."""
+    if sort is not None and sort not in SORT_KEYS:
+        raise HTTPException(status_code=422, detail="sort must be score, fit or timing")
+    filters = {
+        "signal_type": signal_type or None,
+        "location": location or None,
+        "size": size or None,
+        "stage": stage or None,
+        "min_score": min_score,
+    }
     async with request.app.state.db() as db:
         search = await _own_search(db, search_id, user)
-        return _search_json(search, await _matches_json(db, search_id))
+        matches = _filtered_sorted(await _matches_json(db, search_id), sort or "", filters)
+        return _search_json(search, matches)
 
 
 def _sse(event: str, data: dict) -> str:
@@ -318,7 +425,7 @@ async def search_events(search_id: int, request: Request, user: User = Depends(c
                 search = await db.get(Search, search_id)
                 matches = await _matches_json(db, search_id)
             for match in matches:
-                state = (match["status"], match["name"], match["error"])
+                state = (match["status"], match["name"], match["error"], match["score"])
                 if seen.get(match["id"]) != state:
                     seen[match["id"]] = state
                     yield _sse("match", match)
