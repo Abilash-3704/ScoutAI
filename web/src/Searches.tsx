@@ -10,6 +10,10 @@ type Match = {
   low_data: boolean;
   status: "pending" | "researching" | "done" | "failed";
   error: string | null;
+  fit_score: number | null;
+  timing_score: number | null;
+  score: number | null;
+  explanation: string | null;
 };
 
 type SearchState = {
@@ -19,6 +23,28 @@ type SearchState = {
   error: string | null;
   matches: Match[];
 };
+
+type Controls = { sort: string; signalType: string; location: string; size: string; stage: string };
+
+const DEFAULT_CONTROLS: Controls = { sort: "score", signalType: "", location: "", size: "", stage: "" };
+
+const SIGNAL_TYPES: Record<string, string> = {
+  funding: "Funding",
+  hiring: "Hiring",
+  launch: "Launch",
+  leadership_change: "Leadership change",
+  expansion: "Expansion",
+  partnership: "Partnership",
+  tech_change: "Tech change",
+  award_event: "Award / event",
+};
+
+function resultsUrl(searchId: number, c: Controls) {
+  const params = new URLSearchParams({ sort: c.sort });
+  if (c.signalType) params.set("signal_type", c.signalType);
+  for (const key of ["location", "size", "stage"] as const) if (c[key].trim()) params.set(key, c[key].trim());
+  return `/api/v1/searches/${searchId}?${params}`;
+}
 
 type IcpOption = { id: number; name: string };
 
@@ -37,7 +63,10 @@ export function Searches() {
   const [search, setSearch] = useState<SearchState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const source = useRef<EventSource | null>(null);
+  const searchId = search?.id;
+  const finished = search !== null && search.status !== "running";
 
   useEffect(() => {
     fetch("/api/v1/icps")
@@ -46,6 +75,21 @@ export function Searches() {
       .catch(() => setIcps([]));
     return () => source.current?.close();
   }, []);
+
+  // Sorting and filtering happen on the server: refetch when a control changes or the search ends.
+  useEffect(() => {
+    if (searchId === undefined || (!finished && controls === DEFAULT_CONTROLS)) return;
+    let current = true;
+    fetch(resultsUrl(searchId, controls))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: SearchState | null) => {
+        if (current && body) setSearch((s) => (s && s.id === body.id ? { ...s, matches: body.matches } : s));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [searchId, finished, controls]);
 
   function follow(searchId: number) {
     source.current?.close();
@@ -84,6 +128,7 @@ export function Searches() {
         setError(typeof body?.detail === "string" ? body.detail : "Could not start the search; check your input");
         return;
       }
+      setControls(DEFAULT_CONTROLS);
       setSearch(body as SearchState);
       if ((body as SearchState).status === "running") follow((body as SearchState).id);
     } catch {
@@ -149,6 +194,42 @@ export function Searches() {
               `Done: ${search.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`}
           </p>
           {search.status === "failed" && <Alert>{search.error ?? "The search failed; try again"}</Alert>}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Sort by">
+              <select
+                className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+                value={controls.sort}
+                onChange={(e) => setControls({ ...controls, sort: e.target.value })}
+              >
+                <option value="score">Overall score</option>
+                <option value="fit">Fit score</option>
+                <option value="timing">Timing score</option>
+              </select>
+            </Field>
+            <Field label="Signal type">
+              <select
+                className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+                value={controls.signalType}
+                onChange={(e) => setControls({ ...controls, signalType: e.target.value })}
+              >
+                <option value="">Any</option>
+                {Object.entries(SIGNAL_TYPES).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {(["location", "size", "stage"] as const).map((key) => (
+              <Field key={key} label={key[0].toUpperCase() + key.slice(1)}>
+                <Input
+                  value={controls[key]}
+                  className="w-32"
+                  onChange={(e) => setControls({ ...controls, [key]: e.target.value })}
+                />
+              </Field>
+            ))}
+          </div>
           <ul className="flex flex-col gap-3">
             {search.matches.map((m) => (
               <li key={m.id}>
@@ -158,7 +239,17 @@ export function Searches() {
                     {m.name && <span className="text-sm text-ink-soft">{m.domain}</span>}
                     <Badge>{STATUS_LABELS[m.status]}</Badge>
                     {m.low_data && m.status === "done" && <Badge>low data</Badge>}
+                    {m.score !== null && (
+                      <span className="ml-auto text-sm">
+                        <strong>Score {m.score}</strong>
+                        <span className="text-ink-soft">
+                          {" "}
+                          · Fit {m.fit_score} · Timing {m.timing_score}
+                        </span>
+                      </span>
+                    )}
                   </div>
+                  {m.explanation && <p className="mt-1 text-sm text-ink-soft">{m.explanation}</p>}
                   {m.error && <p className="mt-1 text-sm text-ink-soft">{m.error}</p>}
                 </Card>
               </li>
