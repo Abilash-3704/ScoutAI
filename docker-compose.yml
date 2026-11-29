@@ -54,6 +54,8 @@ services:
     environment:
       <<: *backend-env
       SCOUT_RUN_MIGRATIONS: "false"
+    volumes:
+      - ./prompts:/app/prompts:ro
     depends_on:
       api: {condition: service_healthy}
 

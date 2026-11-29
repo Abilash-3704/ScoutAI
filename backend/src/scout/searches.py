@@ -352,6 +352,7 @@ async def _run_search(app, search_id: int) -> None:
             await _fail(db, search, str(exc), deps.clock.now())
             return
         except Exception as exc:
+            log.exception("search %s failed during planning/discovery", search_id)
             message = str(exc) if isinstance(exc, RuntimeError) else "Search failed unexpectedly."
             await _fail(db, search, message, deps.clock.now())
             return
