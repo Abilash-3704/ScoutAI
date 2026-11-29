@@ -7,3 +7,7 @@ Each Match gets three 0-100 scores, computed from verified Facts and Signals onl
 - **Overall** is `round((fit x fit_weight + timing x timing_weight) / 100)` with the ICP's weights (60/40 without an ICP, including parsed plain-English Searches).
 
 We chose this over an LLM-judged score or learned weights so scores are deterministic, testable with fixed fake research, and every point can be explained by a rule; the price is coarse fit (all filters equal, no partial credit). The numbers above are constants in `scoring.py` and can be tuned without a data change. Dismissal-reason penalties are a separate rule layer, planned as T12 (#13); Accounts only record the reasons. Scores are snapshots: they are computed when a Search finishes researching a Company and are not recomputed when the ICP or the research later changes.
+
+## Zero scores
+
+A Match that scores 0 overall (no fit and no timing) is not a result: the results list leaves it out, and the live stream still announces it so an open page can drop the card. The Match row is kept, so a repeat Search does not re-research it needlessly.

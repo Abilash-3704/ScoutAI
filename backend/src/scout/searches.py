@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Mapped, mapped_column
@@ -178,14 +178,19 @@ def _filtered_sorted(matches: list[dict], sort: str, filters: dict) -> list[dict
     return sorted(kept, key=lambda m: (m[key] is None, -(m[key] or 0)))
 
 
-async def _matches_json(db, search_id: int) -> list[dict]:
-    rows = await db.execute(
+async def _matches_json(db, search_id: int, *, hide_zero: bool = True) -> list[dict]:
+    """A Search's Matches in creation order. A Match that scored 0 (no fit and no timing) is
+    left out of results; the live stream passes `hide_zero=False` so an open page can still
+    remove the card it showed while that Company was being researched."""
+    query = (
         select(Match, Company)
         .join(Company, Company.id == Match.company_id)
         .where(Match.search_id == search_id)
         .order_by(Match.id)
     )
-    return [_match_json(m, c) for m, c in rows]
+    if hide_zero:
+        query = query.where(or_(Match.score.is_(None), Match.score > 0))
+    return [_match_json(m, c) for m, c in await db.execute(query)]
 
 
 def _search_json(search: Search, matches: list[dict]) -> dict:
@@ -506,7 +511,7 @@ async def search_events(search_id: int, request: Request, user: User = Depends(c
         while True:
             async with app.state.db() as db:
                 search = await db.get(Search, search_id)
-                matches = await _matches_json(db, search_id)
+                matches = await _matches_json(db, search_id, hide_zero=False)
             for match in matches:
                 state = (match["status"], match["name"], match["error"], match["score"])
                 if seen.get(match["id"]) != state:

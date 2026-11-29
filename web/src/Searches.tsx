@@ -87,6 +87,9 @@ export function Searches() {
   const [icps, setIcps] = useState<IcpOption[]>([]);
   const [search, setSearch] = useState<SearchState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   const toast = useToast();
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const source = useRef<EventSource | null>(null);
@@ -118,12 +121,22 @@ export function Searches() {
 
   function follow(searchId: number) {
     source.current?.close();
+    setHidden(new Set());
     const es = new EventSource(`/api/v1/searches/${searchId}/events`);
     source.current = es;
     es.addEventListener("match", (e) => {
       const match = JSON.parse((e as MessageEvent).data) as Match;
+      // A Company that scored 0 (no fit, no signals) is not a result: drop its card.
+      setHidden((h) => {
+        if ((match.score === 0) === h.has(match.id)) return h;
+        const next = new Set(h);
+        if (match.score === 0) next.add(match.id);
+        else next.delete(match.id);
+        return next;
+      });
       setSearch((s) => {
         if (!s) return s;
+        if (match.score === 0) return { ...s, matches: s.matches.filter((m) => m.id !== match.id) };
         const known = s.matches.some((m) => m.id === match.id);
         return { ...s, matches: known ? s.matches.map((m) => (m.id === match.id ? match : m)) : [...s.matches, match] };
       });
@@ -172,7 +185,12 @@ export function Searches() {
     if (searchStatus === "failed") toast.error(s.error ?? "The search failed; try again");
     if (searchStatus === "completed") {
       const failed = s.matches.filter((m) => m.status === "failed").length;
-      toast.success(`Done: ${s.matches.length - failed} researched${failed ? `, ${failed} failed` : ""}.`);
+      const hiddenCount = hiddenRef.current.size;
+      toast.success(
+        `Done: ${s.matches.length - failed + hiddenCount} researched` +
+          `${failed ? `, ${failed} failed` : ""}` +
+          `${hiddenCount ? `, ${hiddenCount} hidden with no fit or signals` : ""}.`,
+      );
       if (s.error) toast.info(s.error);
     }
   }, [searchId, searchStatus, toast]);

@@ -146,8 +146,10 @@ async def test_a_search_can_start_from_a_saved_icp(client, fakes):
 
     await signup(client)
     icp = (await create_icp(client, fakes, text="Series A fintechs in Germany icpdesc")).json()
+    from test_scoring import prepare
+
     d = new_domain()
-    prepare_company(fakes, d)
+    prepare(fakes, d, location="Berlin, Germany")  # some fit, so the Match is not left out as 0
     fakes.llm.when("icpdesc", plan("icp q"))
     fakes.search.results["icp q"] = [hit(d)]
 

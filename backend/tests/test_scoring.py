@@ -143,7 +143,10 @@ async def test_only_signal_types_the_icp_wants_count_toward_timing(client, fakes
     await signup(client)
     icp = await icp_with(client, fakes, filters={**FILTERS, "signals": ["hiring"]})
     d = new_domain()
-    prepare(fakes, d, signals=[("funding", "Series A", RAISED, "2025-12-15")])
+    prepare(
+        fakes, d, location="Berlin, Germany",
+        signals=[("funding", "Series A", RAISED, "2025-12-15")],
+    )
 
     [match] = await search(client, fakes, [d], icp)
 
@@ -185,9 +188,13 @@ async def test_unverified_facts_and_signals_do_not_score(client, fakes):
         },
     )
 
-    [match] = await search(client, fakes, [d], icp)
+    body = await search_body(client, fakes, [d], icp)
 
-    assert (match["fit_score"], match["timing_score"]) == (0, 0)
+    # Neither the fact nor the signal verified, so the Match scores 0 and is left out of results;
+    # the live stream still announces it with its zero scores.
+    assert body["matches"] == []
+    events = (await client.get(f"/api/v1/searches/{body['id']}/events")).text
+    assert '"fit_score": 0, "timing_score": 0, "score": 0' in events
 
 
 async def test_results_sort_by_score_and_filter_by_signal_type_location_size_and_stage(
@@ -205,15 +212,15 @@ async def test_results_sort_by_score_and_filter_by_signal_type_location_size_and
         fakes, mid, location="Munich, Germany", size="500 employees", stage="Series B",
         signals=[("hiring", "Hiring", "Acme is hiring 12 engineers", "2025-12-15")],
     )
-    prepare(fakes, low, location="Austin, USA")
+    prepare(fakes, low, location="Austin, USA")  # no fit, no signals: scores 0, left out
     domains = [low, mid, best]
 
     def names(matches):
         return [m["domain"] for m in matches]
 
-    assert names(await search(client, fakes, domains, icp, sort="score")) == [best, mid, low]
-    assert names(await search(client, fakes, domains, icp, sort="fit")) == [best, mid, low]
-    assert names(await search(client, fakes, domains, icp)) == domains  # creation order
+    assert names(await search(client, fakes, domains, icp, sort="score")) == [best, mid]
+    assert names(await search(client, fakes, domains, icp, sort="fit")) == [best, mid]
+    assert names(await search(client, fakes, domains, icp)) == [mid, best]  # creation order
     assert names(await search(client, fakes, domains, icp, signal_type="hiring")) == [mid]
     assert set(names(await search(client, fakes, domains, icp, location="germany"))) == {best, mid}
     assert names(await search(client, fakes, domains, icp, size="120")) == [best]

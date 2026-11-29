@@ -161,3 +161,22 @@ test("the results page shows the filters Scout parsed from a plain-English query
 
   expect(await screen.findByText("Scout understood: Location: Bangalore · Size: 5-50 · Wants: hiring")).toBeTruthy();
 });
+
+test("a match that scores 0 is dropped from the list and counted as hidden in the done toast", async () => {
+  stubApi();
+  renderWithToasts(<Searches />);
+
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(await screen.findByText("acme.example")).toBeTruthy();
+  const stream = FakeEventSource.last!;
+
+  stream.emit("match", match({ status: "done", name: "Acme", fit_score: 0, timing_score: 0, score: 0 }));
+  stream.emit("match", match({ id: 2, domain: "beta.example", status: "done", name: "Beta", fit_score: 50, timing_score: 60, score: 54 }));
+  stream.emit("done", { status: "completed", error: null });
+
+  expect(await screen.findByText("Beta")).toBeTruthy();
+  expect(screen.queryByText("Acme")).toBeNull();
+  expect(screen.queryByText("acme.example")).toBeNull();
+  expect((await screen.findByRole("status")).textContent).toContain("Done: 2 researched, 1 hidden with no fit or signals.");
+});

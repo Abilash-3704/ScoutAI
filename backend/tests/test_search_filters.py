@@ -82,3 +82,18 @@ async def test_parser_failure_or_empty_result_leaves_fit_neutral_and_the_search_
     assert second["matches"][0]["fit_score"] == 50
     assert "fit is neutral" in second["matches"][0]["explanation"]
     assert "could not be understood" in second["error"]
+
+
+async def test_matches_that_score_zero_are_left_out_of_the_results(client, fakes):
+    await signup(client)
+    fakes.llm.rules.insert(0, (PARSE_MARKER, PARSED_QUERY))
+    fits, zero = new_domain(), new_domain()
+    prepare(fakes, fits, location="Berlin, Germany", description="Payments fintech")
+    prepare(fakes, zero, location="Austin, USA", description="Artisan bakery")
+
+    body = await plain_search(client, fakes, [fits, zero])
+
+    assert [m["domain"] for m in body["matches"]] == [fits]
+    # The live stream still announces it, so an open page can drop the card it showed earlier.
+    events = (await client.get(f"/api/v1/searches/{body['id']}/events")).text
+    assert zero in events and '"score": 0' in events
