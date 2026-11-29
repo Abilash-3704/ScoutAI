@@ -6,16 +6,19 @@ model call lists the email's claims and what supports each, and plain code accep
 if the claim's words really are in the email and its Fact id is one of the Company's verified
 Facts that were given to the model. Unsupported claims trigger one rewrite, then are flagged."""
 
+import csv
+import io
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, and_, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from scout.accounts import _account
+from scout.accounts import Account, AccountStatus, DraftDecision, _account, _event, audit
+from scout.searches import Match, _own_search
 from scout.auth import current_user
 from scout.companies import Company
 from scout.db import Base, SellerProfile, User
@@ -244,6 +247,48 @@ class VariantsIn(BaseModel):
     tone: ToneName | None = None
 
 
+PENDING, APPROVED, REJECTED, CLOSED = "pending", "approved", "rejected", "closed"
+QUEUE_FILTERS = (PENDING, APPROVED, REJECTED, CLOSED, "all")
+
+
+async def _state(db, draft: Draft) -> dict:
+    """Where a Draft stands: its own decision, else `closed` if a sibling in its slot (same
+    Account, kind and contact role) was approved, else `pending`."""
+    decision = await db.scalar(
+        select(DraftDecision).where(
+            DraftDecision.account_id == draft.account_id, DraftDecision.draft_id == draft.draft_id
+        )
+    )
+    if decision is not None:
+        return {
+            "status": decision.status,
+            "approved_version": decision.version if decision.status == APPROVED else None,
+            "reject_reason": decision.reason if decision.status == REJECTED else None,
+        }
+    sibling_approved = await db.scalar(
+        select(DraftDecision.id)
+        .join(
+            Draft,
+            and_(
+                Draft.account_id == DraftDecision.account_id,
+                Draft.draft_id == DraftDecision.draft_id,
+            ),
+        )
+        .where(
+            DraftDecision.account_id == draft.account_id,
+            DraftDecision.status == APPROVED,
+            Draft.kind == draft.kind,
+            Draft.contact_role == draft.contact_role,
+        )
+        .limit(1)
+    )
+    return {
+        "status": CLOSED if sibling_approved else PENDING,
+        "approved_version": None,
+        "reject_reason": None,
+    }
+
+
 async def _draft_json(db, draft: Draft, company_id: int) -> dict:
     """The Draft plus the Facts it cites, so the editor can show each claim's Fact and source."""
     ids = draft.fact_ids
@@ -269,6 +314,7 @@ async def _draft_json(db, draft: Draft, company_id: int) -> dict:
         "prompt_version": draft.prompt_version,
         "model": draft.model,
         "created_at": draft.created_at,
+        **await _state(db, draft),
     }
 
 
@@ -513,3 +559,214 @@ async def suggest_subjects(
         current = (await _versions(db, account, draft_id))[0]
         await db.commit()
     return {"subjects": await _llm_errors(_suggest)(app, current.subject, current.body)}
+
+
+# --- approval, queue, export -------------------------------------------------------------------
+
+
+class VersionIn(BaseModel):
+    version: int = Field(ge=1)
+
+
+class RejectIn(VersionIn):
+    reason: str = Field(max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("say why you are rejecting this Draft")
+        return v
+
+
+async def _decidable(db, account, draft_id: int, version: int) -> Draft:
+    """The named version of a still-pending Draft; it must be the version the user was shown."""
+    versions = await _versions(db, account, draft_id)
+    chosen = next((d for d in versions if d.version == version), None)
+    if chosen is None:
+        raise HTTPException(status_code=404, detail="That version does not exist")
+    if chosen.version != versions[0].version:
+        raise HTTPException(
+            status_code=409, detail="This Draft has a newer version; review it before deciding"
+        )
+    status = (await _state(db, chosen))["status"]
+    if status != PENDING:
+        raise HTTPException(status_code=409, detail=f"This Draft is already {status}")
+    return chosen
+
+
+@router.post("/accounts/{company_id}/drafts/{draft_id}/approve")
+async def approve_draft(
+    company_id: int,
+    draft_id: int,
+    body: VersionIn,
+    request: Request,
+    user: User = Depends(current_user),
+):
+    """Approve one version: closes its sibling Variants and moves the Account to approved
+    (unless the user has already marked it contacted)."""
+    now = request.app.state.deps.clock.now()
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        draft = await _decidable(db, account, draft_id, body.version)
+        db.add(
+            DraftDecision(
+                account_id=account.id,
+                draft_id=draft_id,
+                status=APPROVED,
+                version=draft.version,
+                created_at=now,
+            )
+        )
+        audit(db, user, account, now, "approve", draft_id, draft.version)
+        if account.status not in (AccountStatus.approved, AccountStatus.contacted):
+            db.add(_event(account, now, "status_change", account.status, "approved"))
+            account.status = AccountStatus.approved.value
+            account.dismissal_reason = account.dismissal_note = None
+        await db.commit()
+        return await _draft_json(db, draft, company_id)
+
+
+@router.post("/accounts/{company_id}/drafts/{draft_id}/reject")
+async def reject_draft(
+    company_id: int,
+    draft_id: int,
+    body: RejectIn,
+    request: Request,
+    user: User = Depends(current_user),
+):
+    now = request.app.state.deps.clock.now()
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        draft = await _decidable(db, account, draft_id, body.version)
+        db.add(
+            DraftDecision(
+                account_id=account.id,
+                draft_id=draft_id,
+                status=REJECTED,
+                version=draft.version,
+                reason=body.reason,
+                created_at=now,
+            )
+        )
+        audit(db, user, account, now, "reject", draft_id, draft.version, body.reason)
+        await db.commit()
+        return await _draft_json(db, draft, company_id)
+
+
+@router.get("/drafts")
+async def drafts_queue(request: Request, status: str = PENDING, user: User = Depends(current_user)):
+    """The Drafts queue: every Draft across the user's Accounts at its current version, newest
+    first. Defaults to the pending ones; `status=all` shows every state."""
+    if status not in QUEUE_FILTERS:
+        raise HTTPException(
+            status_code=422, detail=f"status must be one of {', '.join(QUEUE_FILTERS)}"
+        )
+    async with request.app.state.db() as db:
+        rows = await db.execute(
+            select(Draft, Account.company_id, Account.status)
+            .join(Account, Account.id == Draft.account_id)
+            .where(Account.user_id == user.id)
+            .order_by(Draft.version.desc())
+        )
+        current: dict[tuple[int, int], tuple[Draft, int]] = {}
+        account_status: dict[int, str] = {}
+        for d, company_id, acct_status in rows:
+            current.setdefault((d.account_id, d.draft_id), (d, company_id))
+            account_status[company_id] = acct_status
+        companies = {
+            c.id: c
+            for c in await db.scalars(
+                select(Company).where(Company.id.in_({cid for _, cid in current.values()}))
+            )
+        }
+        out = []
+        for draft, company_id in sorted(current.values(), key=lambda t: t[0].draft_id, reverse=True):
+            item = await _draft_json(db, draft, company_id)
+            if status != "all" and item["status"] != status:
+                continue
+            company = companies[company_id]
+            out.append(
+                {
+                    **item,
+                    "company_name": company.name or company.domain,
+                    "domain": company.domain,
+                    "account_status": account_status[company_id],
+                }
+            )
+        return out
+
+
+def _cell(value) -> str:
+    """Spreadsheet-safe text: a leading = + - @ would be run as a formula when opened."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+
+
+CSV_COLUMNS = [
+    "company",
+    "domain",
+    "account_status",
+    "score",
+    "contact_role",
+    "subject",
+    "body",
+    "version",
+]
+
+
+async def _approved_drafts(db, account) -> list[Draft]:
+    decisions = await db.scalars(
+        select(DraftDecision)
+        .where(DraftDecision.account_id == account.id, DraftDecision.status == APPROVED)
+        .order_by(DraftDecision.id)
+    )
+    return [
+        await db.scalar(
+            select(Draft).where(
+                Draft.account_id == account.id,
+                Draft.draft_id == dec.draft_id,
+                Draft.version == dec.version,
+            )
+        )
+        for dec in decisions
+    ]
+
+
+@router.get("/searches/{search_id}/export.csv")
+async def export_search(search_id: int, request: Request, user: User = Depends(current_user)):
+    """CSV of a Search's Accounts, one row per approved Draft (an Account with none gets one row
+    with empty Draft columns)."""
+    async with request.app.state.db() as db:
+        search = await _own_search(db, search_id, user)
+        matches = (
+            await db.execute(
+                select(Match, Company)
+                .join(Company, Company.id == Match.company_id)
+                .where(Match.search_id == search.id)
+                .order_by(Match.id)
+            )
+        ).all()
+        out = io.StringIO()
+        writer = csv.writer(out, lineterminator="\r\n")
+        writer.writerow(CSV_COLUMNS)
+        for match, company in matches:
+            account = await db.scalar(
+                select(Account).where(Account.user_id == user.id, Account.company_id == company.id)
+            )
+            approved = await _approved_drafts(db, account) if account else []
+            head = [
+                company.name or company.domain,
+                company.domain,
+                account.status if account else AccountStatus.new.value,
+                match.score,
+            ]
+            for d in approved or [None]:
+                tail = [d.contact_role, d.subject, d.body, d.version] if d else ["", "", "", ""]
+                writer.writerow([_cell(v) for v in head + tail])
+    return Response(
+        out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="scout-search-{search.id}.csv"'},
+    )

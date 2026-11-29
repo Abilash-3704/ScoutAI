@@ -86,6 +86,37 @@ class AccountEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class DraftDecision(Base):
+    """A user's approval or rejection of one specific version of a Draft (`draft_id` groups the
+    versions). A Draft with no decision is pending."""
+
+    __tablename__ = "draft_decisions"
+    __table_args__ = (UniqueConstraint("account_id", "draft_id", name="uq_draft_decisions_draft"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    draft_id: Mapped[int]
+    status: Mapped[str] = mapped_column(String(20))  # approved | rejected
+    version: Mapped[int]
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AuditEntry(Base):
+    """Who did what to which Draft version, and when (approve, reject, mark_contacted)."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    action: Mapped[str] = mapped_column(String(30))
+    draft_id: Mapped[int | None]
+    version: Mapped[int | None]
+    detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Exclusion(Base):
     __tablename__ = "exclusions"
     __table_args__ = (UniqueConstraint("user_id", "kind", "value", name="uq_exclusions_entry"),)
@@ -215,6 +246,77 @@ def _event(account, now, kind, from_status=None, to_status=None, detail=None) ->
     )
 
 
+def audit(db, user, account, now, action, draft_id=None, version=None, detail=None) -> None:
+    db.add(
+        AuditEntry(
+            user_id=user.id,
+            account_id=account.id,
+            action=action,
+            draft_id=draft_id,
+            version=version,
+            detail=detail,
+            created_at=now,
+        )
+    )
+
+
+async def _mark_contacted(db, user: User, account: Account, now) -> None:
+    """The only way an Account becomes contacted: an explicit user action, audited with the
+    approved Draft version (if any) that the user says they sent."""
+    if account.status == AccountStatus.contacted:
+        return
+    approved = await db.scalar(
+        select(DraftDecision)
+        .where(DraftDecision.account_id == account.id, DraftDecision.status == "approved")
+        .order_by(DraftDecision.id.desc())
+    )
+    if account.status == AccountStatus.dismissed:
+        await _remove_dismissal_exclusion(db, user, account)
+    db.add(_event(account, now, "status_change", account.status, "contacted"))
+    audit(
+        db, user, account, now, "mark_contacted",
+        approved.draft_id if approved else None, approved.version if approved else None,
+    )
+    account.status = "contacted"
+    account.dismissal_reason = account.dismissal_note = None
+
+
+@router.post("/accounts/{company_id}/contacted")
+async def mark_contacted(company_id: int, request: Request, user: User = Depends(current_user)):
+    now = request.app.state.deps.clock.now()
+    async with request.app.state.db() as db:
+        account = await _account(db, user, company_id)
+        await _mark_contacted(db, user, account, now)
+        await db.commit()
+        return await _account_json(db, account)
+
+
+@router.get("/audit-log")
+async def audit_log(request: Request, user: User = Depends(current_user)):
+    """The user's audit entries, oldest first."""
+    async with request.app.state.db() as db:
+        rows = await db.execute(
+            select(AuditEntry, Account.company_id)
+            .join(Account, Account.id == AuditEntry.account_id)
+            .where(AuditEntry.user_id == user.id)
+            .order_by(AuditEntry.id)
+        )
+        return [
+            {
+                "id": e.id,
+                "user_id": user.id,
+                "user_email": user.email,
+                "company_id": company_id,
+                "action": e.action,
+                "draft_id": e.draft_id,
+                "version": e.version,
+                "detail": e.detail,
+                "created_at": e.created_at,
+            }
+            for e, company_id in rows
+        ]
+
+
 @router.get("/accounts/{company_id}")
 async def get_account(company_id: int, request: Request, user: User = Depends(current_user)):
     async with request.app.state.db() as db:
@@ -258,7 +360,9 @@ async def update_account(
     now = request.app.state.deps.clock.now()
     async with request.app.state.db() as db:
         account = await _account(db, user, company_id)
-        if body.status is not None and body.status != account.status:
+        if body.status == AccountStatus.contacted:
+            await _mark_contacted(db, user, account, now)
+        elif body.status is not None and body.status != account.status:
             if account.status == AccountStatus.dismissed:
                 await _remove_dismissal_exclusion(db, user, account)
             db.add(_event(account, now, "status_change", account.status, body.status.value))

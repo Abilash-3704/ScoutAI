@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Building2, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
+import { Building2, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
+import { Drafts } from "./Drafts";
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 import { Searches } from "./Searches";
@@ -131,13 +132,14 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps" | "searches" | "companies" | "settings";
+type Section = "profile" | "icps" | "searches" | "companies" | "drafts" | "settings";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "icps", label: "ICPs", icon: Target },
   { id: "searches", label: "Search", icon: Search },
   { id: "companies", label: "Companies", icon: Building2 },
+  { id: "drafts", label: "Drafts", icon: FileText },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -194,7 +196,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches /> : section === "settings" ? <Settings /> : <Companies />}</div>
+        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches /> : section === "settings" ? <Settings /> : section === "drafts" ? <Drafts /> : <Companies />}</div>
       </main>
     </div>
   );
