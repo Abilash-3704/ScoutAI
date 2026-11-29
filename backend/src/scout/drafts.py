@@ -14,10 +14,19 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, and_, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from scout.accounts import Account, AccountStatus, DraftDecision, _account, _event, audit
+from scout.accounts import (
+    Account,
+    AccountStatus,
+    DraftDecision,
+    _account,
+    _event,
+    _remove_dismissal_exclusion,
+    audit,
+)
 from scout.searches import Match, _own_search
 from scout.auth import current_user
 from scout.companies import Company
@@ -58,6 +67,7 @@ class Draft(Base):
     tone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     origin: Mapped[str] = mapped_column(String(20), default="generated")
     sequence_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    variant_of: Mapped[int | None] = mapped_column(Integer, nullable=True)  # draft_id it varies
     step_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
     subject: Mapped[str] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text)
@@ -167,6 +177,10 @@ async def check_claims(app, body: str, profile, facts) -> list[dict]:
     return validate_claims(raw, body, {f.id for f in facts})
 
 
+def _rewrite_name(kind: str) -> str:
+    return "draft_note_rewrite" if kind == KIND_LINKEDIN_NOTE else "draft_rewrite"
+
+
 def _prompt_name(kind: str) -> str:
     if kind == KIND_LINKEDIN_NOTE:
         return "draft_linkedin_note"
@@ -192,7 +206,7 @@ async def write_checked_email(
     model = settings.llm_model_draft
     prompts = {
         n: load_prompt(settings.prompts_dir, n)
-        for n in (_prompt_name(kind), "draft_claims", "draft_rewrite")
+        for n in (_prompt_name(kind), "draft_claims", _rewrite_name(kind))
     }
     write_prompt = prompts[_prompt_name(kind)]
     is_note = kind == KIND_LINKEDIN_NOTE
@@ -215,35 +229,34 @@ async def write_checked_email(
         )
         return validate_claims(raw, body, verified_ids)
 
-    email = parse(
-        await llm.complete_json(
-            write_prompt.render(
-                contact_role=role,
-                company_name=company_name,
-                tone=tone_text,
-                angle=ANGLES[angle % len(ANGLES)],
-                **follow_up,
-                **common,
-            ),
-            schema,
-            model=model,
+    async def write(prompt: str):
+        """One model call, parsed; an unusable answer (e.g. an overlong note) gets one retry."""
+        try:
+            return parse(await llm.complete_json(prompt, schema, model=model))
+        except LlmError:
+            return parse(await llm.complete_json(prompt, schema, model=model))
+
+    email = await write(
+        write_prompt.render(
+            contact_role=role,
+            company_name=company_name,
+            tone=tone_text,
+            angle=ANGLES[angle % len(ANGLES)],
+            **follow_up,
+            **common,
         )
     )
     claims = await check(email.body)
     unmapped = [c for c in claims if not c["mapped"]]
     rewritten = bool(unmapped)
     if unmapped:
-        email = parse(
-            await llm.complete_json(
-                prompts["draft_rewrite"].render(
-                    unsupported="\n".join(f"- {c['text']}" for c in unmapped),
-                    subject=email.subject,
-                    body=email.body,
-                    tone=tone_text,
-                    **common,
-                ),
-                schema,
-                model=model,
+        email = await write(
+            prompts[_rewrite_name(kind)].render(
+                unsupported="\n".join(f"- {c['text']}" for c in unmapped),
+                subject=email.subject,
+                body=email.body,
+                tone=tone_text,
+                **common,
             )
         )
         claims = await check(email.body)
@@ -308,19 +321,24 @@ QUEUE_FILTERS = (PENDING, APPROVED, REJECTED, CLOSED, "all")
 
 
 async def _state(db, draft: Draft) -> dict:
-    """Where a Draft stands: its own decision, else `closed` if a sibling in its slot (same
-    Account, kind and contact role) was approved, else `pending`."""
-    decision = await db.scalar(
-        select(DraftDecision).where(
-            DraftDecision.account_id == draft.account_id, DraftDecision.draft_id == draft.draft_id
+    """Where a Draft version stands: an approval of the Draft, else a rejection of this very
+    version (a newer version supersedes an old rejection), else `closed` if a sibling Variant
+    was approved, else `pending`."""
+    decisions = list(
+        await db.scalars(
+            select(DraftDecision).where(
+                DraftDecision.account_id == draft.account_id,
+                DraftDecision.draft_id == draft.draft_id,
+            )
         )
     )
-    if decision is not None:
-        return {
-            "status": decision.status,
-            "approved_version": decision.version if decision.status == APPROVED else None,
-            "reject_reason": decision.reason if decision.status == REJECTED else None,
-        }
+    approved = next((d for d in decisions if d.status == APPROVED), None)
+    if approved is not None:
+        return {"status": APPROVED, "approved_version": approved.version, "reject_reason": None}
+    rejected = next((d for d in decisions if d.version == draft.version), None)
+    if rejected is not None:
+        return {"status": REJECTED, "approved_version": None, "reject_reason": rejected.reason}
+    group = draft.variant_of or draft.draft_id  # Variants share the Draft they vary
     sibling_approved = await db.scalar(
         select(DraftDecision.id)
         .join(
@@ -333,8 +351,7 @@ async def _state(db, draft: Draft) -> dict:
         .where(
             DraftDecision.account_id == draft.account_id,
             DraftDecision.status == APPROVED,
-            Draft.kind == draft.kind,
-            Draft.contact_role == draft.contact_role,
+            func.coalesce(Draft.variant_of, Draft.draft_id) == group,
         )
         .limit(1)
     )
@@ -375,6 +392,15 @@ async def _draft_json(db, draft: Draft, company_id: int) -> dict:
         "created_at": draft.created_at,
         **await _state(db, draft),
     }
+
+
+async def _not_approved(db, current: Draft) -> None:
+    """An approved Draft is final: a newer version would sit beside an approval of the old one."""
+    if (await _state(db, current))["status"] == APPROVED:
+        raise HTTPException(
+            status_code=409,
+            detail="This Draft is approved and cannot be changed; make a Variant instead",
+        )
 
 
 async def _verified_facts(db, company_id: int) -> list[Fact]:
@@ -435,6 +461,7 @@ async def _new_draft(
     kind=KIND_FIRST_EMAIL,
     sequence_id=None,
     step_day=None,
+    variant_of=None,
 ) -> Draft:
     draft = Draft(
         account_id=account.id,
@@ -445,6 +472,7 @@ async def _new_draft(
         origin=origin,
         sequence_id=sequence_id,
         step_day=step_day,
+        variant_of=variant_of,
         **result,
     )
     db.add(draft)
@@ -477,6 +505,7 @@ async def _prior(db, account, current: Draft) -> Draft | None:
             Draft.account_id == account.id,
             Draft.sequence_id == current.sequence_id,
             Draft.kind == KIND_FIRST_EMAIL,
+            Draft.variant_of.is_(None),
         )
         .order_by(Draft.version.desc())
         .limit(1)
@@ -491,6 +520,7 @@ def _next_version(current: Draft, origin: str, **fields) -> Draft:
         "draft_id": current.draft_id,
         "sequence_id": current.sequence_id,
         "step_day": current.step_day,
+        "variant_of": current.variant_of,
         "version": current.version + 1,
         "tone": current.tone,
         "prompt_version": current.prompt_version,
@@ -556,6 +586,7 @@ async def edit_draft(
     async with app.state.db() as db:
         account = await _account(db, user, company_id)
         current = (await _versions(db, account, draft_id))[0]
+        await _not_approved(db, current)
         if current.kind in COPY_ONLY_KINDS:
             edit.subject = ""
             if len(edit.body) > NOTE_MAX_CHARS:
@@ -589,6 +620,7 @@ async def regenerate_draft(
     async with app.state.db() as db:
         account = await _account(db, user, company_id)
         current = (await _versions(db, account, draft_id))[0]
+        await _not_approved(db, current)
         facts = await _verified_facts(db, company_id)
         result = await _generate(
             app,
@@ -647,6 +679,7 @@ async def create_variants(
                     kind=current.kind,
                     sequence_id=current.sequence_id,
                     step_day=current.step_day,
+                    variant_of=current.variant_of or current.draft_id,
                 )
             )
         await db.commit()
@@ -713,7 +746,7 @@ async def _decidable(db, account, draft_id: int, version: int) -> Draft:
     return chosen
 
 
-def _approve(db, user, account, draft: Draft, now, detail: str | None = None) -> None:
+async def _approve(db, user, account, draft: Draft, now, detail: str | None = None) -> None:
     """Record the approval of one Draft version: decision, audit entry, Account to approved
     (unless the user has already marked it contacted)."""
     db.add(
@@ -727,9 +760,20 @@ def _approve(db, user, account, draft: Draft, now, detail: str | None = None) ->
     )
     audit(db, user, account, now, "approve", draft.draft_id, draft.version, detail)
     if account.status not in (AccountStatus.approved, AccountStatus.contacted):
+        if account.status == AccountStatus.dismissed:
+            await _remove_dismissal_exclusion(db, user, account)
         db.add(_event(account, now, "status_change", account.status, "approved"))
         account.status = AccountStatus.approved.value
         account.dismissal_reason = account.dismissal_note = None
+
+
+async def _commit_decision(db) -> None:
+    """Commit a decision; losing a race with another decision on the same version is a 409."""
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="This Draft was just decided; reload it")
 
 
 @router.post("/accounts/{company_id}/drafts/{draft_id}/approve")
@@ -746,8 +790,8 @@ async def approve_draft(
     async with request.app.state.db() as db:
         account = await _account(db, user, company_id)
         draft = await _decidable(db, account, draft_id, body.version)
-        _approve(db, user, account, draft, now)
-        await db.commit()
+        await _approve(db, user, account, draft, now)
+        await _commit_decision(db)
         return await _draft_json(db, draft, company_id)
 
 
@@ -774,7 +818,7 @@ async def reject_draft(
             )
         )
         audit(db, user, account, now, "reject", draft_id, draft.version, body.reason)
-        await db.commit()
+        await _commit_decision(db)
         return await _draft_json(db, draft, company_id)
 
 
@@ -824,7 +868,7 @@ async def drafts_queue(request: Request, status: str = PENDING, user: User = Dep
 def _cell(value) -> str:
     """Spreadsheet-safe text: a leading = + - @ would be run as a formula when opened."""
     text = "" if value is None else str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 CSV_COLUMNS = [
@@ -833,6 +877,8 @@ CSV_COLUMNS = [
     "account_status",
     "score",
     "contact_role",
+    "kind",
+    "step_day",
     "subject",
     "body",
     "version",
@@ -845,7 +891,7 @@ async def _approved_drafts(db, account) -> list[Draft]:
         .where(DraftDecision.account_id == account.id, DraftDecision.status == APPROVED)
         .order_by(DraftDecision.id)
     )
-    return [
+    drafts = [
         await db.scalar(
             select(Draft).where(
                 Draft.account_id == account.id,
@@ -855,6 +901,8 @@ async def _approved_drafts(db, account) -> list[Draft]:
         )
         for dec in decisions
     ]
+    # copy-only Drafts (LinkedIn notes) are never mail, so they are not exported
+    return [d for d in drafts if d is not None and d.kind not in COPY_ONLY_KINDS]
 
 
 @router.get("/searches/{search_id}/export.csv")
@@ -886,7 +934,11 @@ async def export_search(search_id: int, request: Request, user: User = Depends(c
                 match.score,
             ]
             for d in approved or [None]:
-                tail = [d.contact_role, d.subject, d.body, d.version] if d else ["", "", "", ""]
+                tail = (
+                    [d.contact_role, d.kind, d.step_day or "", d.subject, d.body, d.version]
+                    if d
+                    else [""] * 6
+                )
                 writer.writerow([_cell(v) for v in head + tail])
     return Response(
         out.getvalue(),
@@ -927,7 +979,11 @@ async def _sequence_json(db, account, sequence_id: int, company_id: int) -> dict
     rows = list(
         await db.scalars(
             select(Draft)
-            .where(Draft.account_id == account.id, Draft.sequence_id == sequence_id)
+            .where(
+                Draft.account_id == account.id,
+                Draft.sequence_id == sequence_id,
+                Draft.variant_of.is_(None),  # a step's Variants are alternatives, not extra steps
+            )
             .order_by(Draft.version.desc())
         )
     )
@@ -1021,8 +1077,8 @@ async def approve_sequence(
             )
         for step in steps:
             draft = await _decidable(db, account, step["id"], body.versions[step["id"]])
-            _approve(db, user, account, draft, now, f"sequence {sequence_id}")
-        await db.commit()
+            await _approve(db, user, account, draft, now, f"sequence {sequence_id}")
+        await _commit_decision(db)
         return await _sequence_json(db, account, sequence_id, company_id)
 
 
@@ -1082,8 +1138,15 @@ async def bulk_approve(body: BulkApproveIn, request: Request, user: User = Depen
                     {**item.model_dump(), "reason": "Some claims are not backed by a verified Fact"}
                 )
                 continue
-            _approve(db, user, account, draft, now, "bulk approve")
-            await db.flush()
+            try:
+                async with db.begin_nested():
+                    await _approve(db, user, account, draft, now, "bulk approve")
+                    await db.flush()
+            except IntegrityError:
+                skipped.append(
+                    {**item.model_dump(), "reason": "This Draft was just decided; reload it"}
+                )
+                continue
             approved.append(await _draft_json(db, draft, item.company_id) | {"draft_id": draft.draft_id})
         await db.commit()
     return {"approved": approved, "skipped": skipped}

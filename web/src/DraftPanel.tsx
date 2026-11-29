@@ -147,6 +147,7 @@ export function DraftCard({
 
   const flagged = draft.claim_check.claims.filter((c) => !c.mapped).length;
   const copyOnly = draft.copy_only === true;
+  const approved = draft.status === "approved"; // final: the approved text must not drift
   const changed = subject.trim() !== draft.subject || body.trim() !== draft.body;
 
   return (
@@ -199,19 +200,22 @@ export function DraftCard({
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {!editing && (
+        {!editing && !approved && (
           <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
           </Button>
         )}
-        <Button variant="secondary" disabled={busy} onClick={() => retone()}>
-          Regenerate
-        </Button>
-        {TONES.map((t) => (
-          <Button key={t} variant="ghost" disabled={busy} onClick={() => retone(t)}>
-            {cap(t)}
+        {!approved && (
+          <Button variant="secondary" disabled={busy} onClick={() => retone()}>
+            Regenerate
           </Button>
-        ))}
+        )}
+        {!approved &&
+          TONES.map((t) => (
+            <Button key={t} variant="ghost" disabled={busy} onClick={() => retone(t)}>
+              {cap(t)}
+            </Button>
+          ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -351,13 +355,16 @@ export function DraftPanel({ companyId }: { companyId: number }) {
 
   useEffect(() => {
     let live = true;
+    setDrafts([]); // never show another company's drafts while this one loads
+    setSequences([]);
     fetch(base(companyId))
       .then((r) => (r.ok ? (r.json() as Promise<Draft[]>) : []))
-      .then((d) => live && setDrafts((cur) => (cur.length ? cur : d.filter((x) => x.sequence_id == null)))) // never clobber a fresh draft
+      // `cur` only holds drafts made since this company loaded, so keep those over the fetched ones
+      .then((d) => live && setDrafts((cur) => [...cur, ...d.filter((x) => x.sequence_id == null && !cur.some((c) => c.id === x.id))]))
       .catch(() => {});
     fetch(`/api/v1/accounts/${companyId}/sequences`)
       .then((r) => (r.ok ? (r.json() as Promise<Sequence[]>) : []))
-      .then((s) => live && setSequences((cur) => (cur.length ? cur : s.filter((x) => Array.isArray(x.drafts)))))
+      .then((s) => live && setSequences((cur) => [...cur, ...s.filter((x) => Array.isArray(x.drafts) && !cur.some((c) => c.id === x.id))]))
       .catch(() => {});
     return () => {
       live = false;

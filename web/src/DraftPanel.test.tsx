@@ -74,3 +74,32 @@ test("claims that stayed unmapped after the rewrite are visibly flagged", async 
   expect(flagged.getAttribute("title")).toContain("No verified Fact");
   await waitFor(() => expect(screen.getByText(/1 claim could not be matched/)).toBeTruthy());
 });
+
+test("switching to another company drops the previous company's drafts", async () => {
+  const other = { ...draft, id: 2, company_id: 6, subject: "Other subject" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => ({
+      ok: true,
+      status: 200,
+      json: async () => (url.includes("/accounts/5/drafts") ? [draft] : url.includes("/accounts/6/drafts") ? [other] : []),
+    })),
+  );
+  const { rerender } = renderWithToasts(<DraftPanel companyId={5} />);
+  await screen.findByText("Payroll");
+
+  rerender(<DraftPanel companyId={6} />);
+
+  await screen.findByText("Other subject");
+  expect(screen.queryByText("Payroll")).toBeNull();
+});
+
+test("an approved draft offers no edit or regenerate, so its approved text cannot drift", async () => {
+  stubApi([{ ...draft, status: "approved", approved_version: 1, account_status: "approved" }]);
+  renderWithToasts(<DraftPanel companyId={5} />);
+
+  await screen.findByText("Approved (version 1)");
+
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Regenerate" })).toBeNull();
+});
