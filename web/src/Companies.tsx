@@ -49,7 +49,17 @@ type Tech = { id: number; name: string; source_url: string; evidence: string };
 
 type Contact = { role: string; name: string | null; public_url: string | null; source_url: string | null };
 
+type LatestMatch = {
+  query: string;
+  icp_name: string | null;
+  score: number;
+  fit_score: number;
+  timing_score: number;
+  explanation: string;
+};
+
 type Company = {
+  latest_match: LatestMatch | null;
   id: number;
   domain: string;
   name: string | null;
@@ -70,6 +80,7 @@ const KIND_LABELS: Record<string, string> = {
   size_estimate: "Size estimate",
   founding_year: "Founded",
   leadership: "Leadership",
+  stage: "Stage",
 };
 
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
@@ -234,6 +245,23 @@ export function Companies() {
             <span className="text-sm text-ink-soft">{company.domain}</span>
             {company.low_data && <Badge>low data</Badge>}
           </div>
+          {company.latest_match && (
+            <Card>
+              <h3 className="mb-1 text-base font-bold">Most recent match</h3>
+              <p className="text-sm text-ink-soft">
+                From the search "{company.latest_match.query}"
+                {company.latest_match.icp_name && ` using ICP ${company.latest_match.icp_name}`}
+              </p>
+              <p className="mt-2 text-sm">
+                <strong>Score {company.latest_match.score}</strong>
+                <span className="text-ink-soft">
+                  {" "}
+                  · Fit {company.latest_match.fit_score} · Timing {company.latest_match.timing_score}
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-ink-soft">{company.latest_match.explanation}</p>
+            </Card>
+          )}
           <AccountPanel companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">

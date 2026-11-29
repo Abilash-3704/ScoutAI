@@ -33,10 +33,14 @@ const match = (over: Record<string, unknown> = {}) => ({
   low_data: false,
   status: "pending",
   error: null,
+  fit_score: null,
+  timing_score: null,
+  score: null,
+  explanation: null,
   ...over,
 });
 
-function stubApi(searchStatus = "running") {
+function stubApi(searchStatus = "running", served: unknown[] | null = null) {
   const requests: { method: string; url: string; body?: any }[] = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   vi.stubGlobal(
@@ -51,6 +55,10 @@ function stubApi(searchStatus = "running") {
           status: 201,
           json: async () => ({ id: 9, query: "fintechs", status: searchStatus, error: null, matches: [match()] }),
         };
+      if (url.startsWith("/api/v1/searches/9?"))
+        return served
+          ? { ok: true, status: 200, json: async () => ({ id: 9, matches: served }) }
+          : { ok: false, status: 404, json: async () => null };
       throw new Error(`unexpected request ${method} ${url}`);
     }),
   );
@@ -89,4 +97,40 @@ test("a search can start from a saved ICP", async () => {
 
   await screen.findByText("acme.example");
   expect(requests.find((r) => r.method === "POST")?.body).toEqual({ count: 20, icp_id: 3 });
+});
+
+test("matches show their scores and explanation", async () => {
+  stubApi();
+  render(<Searches />);
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText("acme.example");
+
+  FakeEventSource.last!.emit(
+    "match",
+    match({ status: "done", score: 88, fit_score: 80, timing_score: 100, explanation: "Located in Germany." }),
+  );
+
+  expect(await screen.findByText("Score 88")).toBeTruthy();
+  expect(screen.getByText(/Fit 80/)).toBeTruthy();
+  expect(screen.getByText("Located in Germany.")).toBeTruthy();
+});
+
+test("sort and filter controls ask the server and show the matches it returns", async () => {
+  const requests = stubApi("running", [
+    match({ id: 2, domain: "beta.example", status: "done", score: 90, fit_score: 80, timing_score: 100 }),
+  ]);
+  render(<Searches />);
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText("acme.example");
+
+  fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "timing" } });
+  fireEvent.change(screen.getByLabelText("Signal type"), { target: { value: "hiring" } });
+  fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Germany" } });
+
+  expect(await screen.findByText("beta.example")).toBeTruthy();
+  expect(screen.queryByText("acme.example")).toBeNull();
+  const last = requests.filter((r) => r.url.startsWith("/api/v1/searches/9?")).pop()!;
+  expect(last.url).toBe("/api/v1/searches/9?sort=timing&signal_type=hiring&location=Germany");
 });

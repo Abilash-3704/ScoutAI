@@ -31,6 +31,7 @@ const company = (over: Record<string, unknown> = {}) => ({
   unverified_count: 1,
   pages: [],
   suggested_contacts: [],
+  latest_match: null,
   ...over,
 });
 
@@ -106,6 +107,28 @@ test("a company with little data is labelled low data", async () => {
   await research();
 
   expect(await screen.findByText("low data")).toBeTruthy();
+});
+
+test("the most recent match is shown with its search query, ICP and scores", async () => {
+  stubApi(
+    company({
+      latest_match: {
+        query: "fintechs in Germany",
+        icp_name: "DACH fintech",
+        score: 88,
+        fit_score: 80,
+        timing_score: 100,
+        explanation: "Located in Germany.",
+      },
+    }),
+  );
+  render(<Companies />);
+  await research();
+
+  expect(await screen.findByText("Score 88")).toBeTruthy();
+  expect(screen.getByText(/fintechs in Germany/)).toBeTruthy();
+  expect(screen.getByText(/using ICP DACH fintech/)).toBeTruthy();
+  expect(screen.getByText("Located in Germany.")).toBeTruthy();
 });
 
 test("suggested contacts show a name and link only when one was found", async () => {

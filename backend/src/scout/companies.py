@@ -40,6 +40,7 @@ FACT_KINDS = {
     "size_estimate",
     "founding_year",
     "leadership",
+    "stage",  # funding stage such as "Series A", used by fit scoring
 }
 MAX_PAGE_CHARS_IN_PROMPT = 12000
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
@@ -103,8 +104,11 @@ def _on_company_site(url: str, domain: str) -> bool:
 
 
 async def _company_json(
-    db, company: Company, include_unverified: bool, clock, settings
+    db, company: Company, include_unverified: bool, clock, settings, user: User
 ) -> dict:
+    from scout.searches import latest_match_json  # searches builds on companies
+
+
     signals = await signals_json(db, company, include_unverified, clock.now(), settings)
     facts = await db.scalars(
         select(Fact)
@@ -140,6 +144,7 @@ async def _company_json(
         "open_roles": await open_roles_json(db, company, include_unverified),
         "tech_stack": await tech_stack_json(db, company, include_unverified),
         "unverified_count": unverified or 0,
+        "latest_match": await latest_match_json(db, company.id, user.id),
         "pages": [{"url": page.url, "kind": page.kind, "fetched_at": page.fetched_at}
             for page in pages],
         "suggested_contacts": [
@@ -324,6 +329,7 @@ async def create_company(
             False,
             request.app.state.deps.clock,
             request.app.state.settings,
+            user,
         )
 
 
@@ -344,4 +350,5 @@ async def get_company(
             include_unverified,
             request.app.state.deps.clock,
             request.app.state.settings,
+            user,
         )
