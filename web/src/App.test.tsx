@@ -109,7 +109,25 @@ test("the home page includes the ICP section", async () => {
     "GET /api/v1/icps": () => ({ status: 200, body: [] }),
   });
   render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "ICPs" }));
   expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
+});
+
+test("the sidebar switches between Profile and ICPs", async () => {
+  stubApi({
+    "GET /api/v1/auth/session": () => ({ status: 200, body: { id: 1, email: "a@b.co" } }),
+    "GET /api/v1/health": health,
+    "GET /api/v1/profile": () => ({ status: 200, body: {} }),
+    "GET /api/v1/icps": () => ({ status: 200, body: [] }),
+  });
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Seller profile" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
+  fireEvent.click(screen.getByRole("button", { name: "ICPs" }));
+  expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Seller profile" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Profile" }));
+  expect(await screen.findByRole("heading", { name: "Seller profile" })).toBeTruthy();
 });
 
 test("a session that expires mid-use sends the user back to login", async () => {

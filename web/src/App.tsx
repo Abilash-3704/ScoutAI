@@ -1,11 +1,62 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { LogOut, Target, UserRound } from "lucide-react";
 
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
+import { Alert, Badge, Button, Field, Input } from "./ui";
 
-type User ={ id: number; email: string };
+type User = { id: number; email: string };
 
-const shell = { fontFamily: "system-ui", padding: "2rem" } as const;
+function Wordmark() {
+  return <span className="text-xl font-bold tracking-tight-head">scout</span>;
+}
+
+/** Static, decorative mock of Scout's own ICP list, shown beside the auth form. */
+function AppPreview() {
+  const rows = [
+    { name: "DACH fintech", fit: 60, timing: 40, signals: ["hiring", "funding"] },
+    { name: "US devtools", fit: 50, timing: 50, signals: ["launch"] },
+    { name: "Nordic retail", fit: 70, timing: 30, signals: ["expansion"] },
+  ];
+  return (
+    <div
+      aria-hidden="true"
+      className="ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-tl-2xl border-4 border-r-0 border-b-0 border-ink bg-surface shadow-2xl"
+    >
+      <div className="w-40 shrink-0 border-r border-line p-4 text-sm">
+        <div className="mb-5 font-bold">scout</div>
+        <div className="mb-1 flex items-center gap-2 rounded-field px-2 py-1.5 text-ink-soft">
+          <UserRound size={14} /> Profile
+        </div>
+        <div className="flex items-center gap-2 rounded-field bg-warm px-2 py-1.5 font-medium">
+          <Target size={14} /> ICPs
+        </div>
+      </div>
+      <div className="flex-1 bg-surface p-5">
+        <div className="mb-4 text-base font-bold tracking-tight-head">Ideal customer profiles</div>
+        <div className="flex flex-col gap-3">
+          {rows.map((r) => (
+            <div key={r.name} className="rounded-md border border-line p-3 text-sm">
+              <div className="mb-2 font-medium">{r.name}</div>
+              <div className="mb-2 flex h-1.5 overflow-hidden rounded-full bg-warm-deep">
+                <div className="bg-ink" style={{ width: `${r.fit}%` }} />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge>fit {r.fit}</Badge>
+                <Badge>timing {r.timing}</Badge>
+                {r.signals.map((s) => (
+                  <span key={s} className="rounded-full border border-line px-2 py-0.5 text-xs">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -29,44 +80,65 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   }
 
   return (
-    <main style={shell}>
-      <h1>{label}</h1>
-      <form onSubmit={submit}>
-        <p>
-          <label>
-            Email <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-        </p>
-        <p>
-          <label>
-            Password{" "}
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-        </p>
-        <p>
-          <label>
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-            />{" "}
-            Remember me
-          </label>
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit">{label}</button>
-      </form>
-      <p>
-        <button type="button" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
-          {mode === "login" ? "Sign up instead" : "Back to login"}
-        </button>
-      </p>
+    <main className="grid min-h-screen md:grid-cols-2">
+      <div className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-10 text-center">
+            <Wordmark />
+          </div>
+          <h1 className="mb-8 text-center text-4xl">{label}</h1>
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <Field label="Email">
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="Password">
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+            <label className="flex items-center gap-2 text-sm text-ink-soft">
+              <input
+                type="checkbox"
+                className="size-4 accent-ink"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+              />
+              Remember me
+            </label>
+            {error && <Alert>{error}</Alert>}
+            <Button type="submit" className="h-12">
+              {label}
+            </Button>
+          </form>
+          <Button
+            variant="secondary"
+            className="mt-3 h-12 w-full"
+            onClick={() => setMode(mode === "login" ? "signup" : "login")}
+          >
+            {mode === "login" ? "Sign up instead" : "Back to login"}
+          </Button>
+        </div>
+      </div>
+      <div className="hidden items-center overflow-hidden bg-warm md:flex">
+        <div className="w-full pl-12">
+          <AppPreview />
+          <p className="mt-10 max-w-md text-xl font-bold tracking-tight-head">
+            Find companies that match your ideal customer, with outreach that only uses facts it can prove.
+          </p>
+        </div>
+      </div>
     </main>
   );
 }
 
+type Section = "profile" | "icps";
+
+const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "icps", label: "ICPs", icon: Target },
+];
+
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
   const [status, setStatus] = useState("checking...");
+  const [section, setSection] = useState<Section>("profile");
 
   useEffect(() => {
     fetch("/api/v1/health")
@@ -87,15 +159,41 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
   }
 
   return (
-    <main style={shell}>
-      <h1>Scout</h1>
-      <p>
-        {user.email} <button onClick={logout}>Log out</button>
-      </p>
-      <p>API: {status}</p>
-      <Profile />
-      <Icps />
-    </main>
+    <div className="flex min-h-screen">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5">
+        <div className="mb-6 px-3">
+          <Wordmark />
+        </div>
+        <nav aria-label="Main" className="flex flex-col gap-0.5">
+          {NAV.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={section === id ? "page" : undefined}
+              onClick={() => setSection(id)}
+              className={`flex cursor-pointer items-center gap-2.5 rounded-field px-3 py-2 text-sm ${
+                section === id ? "bg-warm font-medium text-ink" : "text-ink-soft hover:bg-warm/60 hover:text-ink"
+              }`}
+            >
+              <Icon size={16} strokeWidth={1.75} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-auto flex flex-col gap-3 px-3">
+          <p className="truncate text-xs text-ink-soft" title={user.email}>
+            {user.email}
+          </p>
+          <p className="text-xs text-ink-faint">API: {status}</p>
+          <Button variant="secondary" className="h-9 self-start" onClick={logout}>
+            <LogOut size={14} /> Log out
+          </Button>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-10 py-8">
+        <div className="max-w-3xl">{section === "profile" ? <Profile /> : <Icps />}</div>
+      </main>
+    </div>
   );
 }
 
@@ -112,7 +210,7 @@ export function App() {
       .catch(() => setUser(null));
   }, []);
 
-  if (user === undefined) return <main style={shell}>Loading...</main>;
+  if (user === undefined) return <main className="p-8 text-ink-soft">Loading...</main>;
   if (user === null) return <Login onAuthenticated={setUser} />;
   return <Home user={user} onUnauthorized={loggedOut} />;
 }

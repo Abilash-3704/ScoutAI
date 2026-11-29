@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #1c1c1c;
+  --color-ink-soft: #5f5d5a;
+  --color-ink-faint: #9a9792;
+  --color-line: #e4e2de;
+  --color-surface: #ffffff;
+  --color-warm: #f4f1ec;
+  --color-warm-deep: #ebe7e0;
+  --color-danger: #c4352b;
+  --color-ok: #2f7d4f;
+  --radius-field: 3px;
+  --tracking-tight-head: -0.03em;
+}
+
+@layer base {
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-bold;
+    letter-spacing: var(--tracking-tight-head);
+  }
+}
