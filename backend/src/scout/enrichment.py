@@ -56,6 +56,23 @@ def parse_role_line(line: str) -> tuple[str, str, str]:
     return _SEP.join(parts[:-2]), parts[-2], parts[-1]
 
 
+def verify_against_raw(evidence: str, raw: str, thresholds: Thresholds):
+    """Match `evidence` against the source's raw payload, not the text we synthesised from it.
+
+    A line we composed ("title — location — url") is not itself in the payload, so each of its
+    parts must be (title, location and url separately; "name: content" for meta tags)."""
+    whole = match_evidence(evidence, raw, thresholds)
+    if whole.state == "verified":
+        return whole
+    parts = [p for p in evidence.replace(": ", _SEP, 1).split(_SEP) if p]
+    if len(parts) < 2:
+        return whole
+    results = [match_evidence(part, raw, thresholds) for part in parts]
+    if all(r.state == "verified" for r in results):
+        return results[0]
+    return min(results, key=lambda r: r.score)
+
+
 async def add_hiring(db, company, deps, settings: Settings, thresholds: Thresholds, now) -> None:
     try:
         listing = await deps.jobboards.open_roles(org_slug(company.domain))
@@ -71,12 +88,16 @@ async def add_hiring(db, company, deps, settings: Settings, thresholds: Threshol
         _SEP.join(part for part in (r.title, r.location, r.url) if part) for r in roles
     ]
     page = await _save_page(db, company, listing.url, "jobs", "\n".join([header, *lines]), now)
+    verified_roles = 0
     for role, line in zip(roles, lines):
-        result = match_evidence(line, page.text, thresholds)
+        result = verify_against_raw(line, listing.raw, thresholds)
+        verified_roles += result.state == "verified"
         await add_fact(
             db, company_id=company.id, page=page, kind=ROLE_KIND, value=role.title,
             evidence=line, state=result.state, confidence=result.score, extracted_at=now,
         )  # fmt: skip
+    if not verified_roles:  # the header is synthesised, so only verified roles back a signal
+        return
     signal = {
         "type": "hiring",
         "summary": f"{header[0].upper()}{header[1:]}",
@@ -133,8 +154,8 @@ def _tech_lines(text: str) -> list[tuple[str, str]]:
     return out
 
 
-async def _github_lines(deps, company) -> tuple[str, str, list[tuple[str, str]]] | None:
-    """(page url, page text, [(language, line)]) for the Company's GitHub organization, only if
+async def _github_lines(deps, company) -> tuple[str, str, list[tuple[str, str]], str] | None:
+    """(page url, page text, [(language, line)], raw payload) for the Company's GitHub organization, only if
     the organization lists the Company's website (a same-named but unrelated one is ignored)."""
     from scout.companies import normalize_domain  # companies imports this module
 
@@ -148,7 +169,7 @@ async def _github_lines(deps, company) -> tuple[str, str, list[tuple[str, str]]]
     lines = [(r.language, f"{r.name}{_SEP}{r.language}") for r in org.repos if r.language]
     if not lines:
         return None
-    return org.url, "\n".join(line for _, line in lines), lines
+    return org.url, "\n".join(line for _, line in lines), lines, org.raw
 
 
 async def add_tech(
@@ -163,11 +184,13 @@ async def add_tech(
 ) -> None:
     from scout.companies import Page  # companies imports this module
 
-    # (page, [(name, evidence)]) per source, in display order.
-    sources: list[tuple[Page, list[tuple[str, str]]]] = []
+    # (page, [(name, evidence)], raw payload to verify against) per source, in display order.
+    sources: list[tuple[Page, list[tuple[str, str]], str | None]] = []
 
     url = f"https://{company.domain}/#tech-stack"
+    home_raw: str | None = None  # None: page kept from last time, verified then against its text
     if home is not None and home.html:
+        home_raw = home.html + "\n" + "\n".join(f"{k}: {v}" for k, v in home.headers.items())
         text = "\n".join(
             f"{d.name}{_SEP}{d.evidence}" for d in detect_tech(home.html, home.headers)
         )
@@ -175,27 +198,31 @@ async def add_tech(
             await _save_page(db, company, url, "tech", text, now)
     page = await db.scalar(select(Page).where(Page.url == url))  # fresh, or kept from last time
     if page is not None and page.company_id == company.id:
-        sources.append((page, _tech_lines(page.text)))
+        sources.append((page, _tech_lines(page.text), home_raw))
 
     github = await _github_lines(deps, company)
     if github is not None:
-        gh_url, gh_text, lines = github
+        gh_url, gh_text, lines, gh_raw = github
         gh_page = await _save_page(db, company, gh_url, "github", gh_text, now)
         by_language: dict[str, str] = {}
         for language, line in lines:
             by_language.setdefault(language, line)
         sources.append(
-            (gh_page, [(lang, line.partition(_SEP)[0] + _SEP + lang) for lang, line in by_language.items()])
+            (gh_page, [(lang, line.partition(_SEP)[0] + _SEP + lang) for lang, line in by_language.items()], gh_raw)
         )
 
     seen: set[str] = set()
-    for page, items in sources:
+    for page, items, raw in sources:
         new_here: list[tuple[str, str]] = []
         for name, snippet in items:
             if name in seen:
                 continue
             seen.add(name)
-            result = match_evidence(snippet, page.text, thresholds)
+            result = (
+                match_evidence(snippet, page.text, thresholds)
+                if raw is None
+                else verify_against_raw(snippet, raw, thresholds)
+            )
             await add_fact(
                 db, company_id=company.id, page=page, kind=TECH_KIND, value=name,
                 evidence=snippet, state=result.state, confidence=result.score, extracted_at=now,

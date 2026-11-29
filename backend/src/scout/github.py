@@ -33,4 +33,5 @@ class HttpGitHub:
                 for r in (repos.json() if repos.status_code == 200 else [])
                 if r.get("name") and not r.get("fork")
             ],
+            raw=repos.text if repos.status_code == 200 else "",
         )

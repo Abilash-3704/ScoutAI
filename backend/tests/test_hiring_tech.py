@@ -24,6 +24,12 @@ def acme_board(domain: str) -> JobBoardListing:
             OpenRole("Senior Backend Engineer", "Berlin", "https://boards.greenhouse.io/x/jobs/1"),
             OpenRole("Account Executive", "Remote", "https://boards.greenhouse.io/x/jobs/2"),
         ],
+        raw=(
+            '{"jobs":[{"title":"Senior Backend Engineer","location":{"name":"Berlin"},'
+            '"absolute_url":"https://boards.greenhouse.io/x/jobs/1"},'
+            '{"title":"Account Executive","location":{"name":"Remote"},'
+            '"absolute_url":"https://boards.greenhouse.io/x/jobs/2"}]}'
+        ),
     )
 
 
@@ -104,6 +110,8 @@ def github_org(domain: str, homepage: str | None) -> GitHubOrg:
         login=slug_of(domain),
         url=f"https://github.com/{slug_of(domain)}",
         homepage=homepage,
+        raw='[{"name":"api","language":"Python"},{"name":"worker","language":"Python"},'
+        '{"name":"web","language":"TypeScript"},{"name":"docs","language":null}]',
         repos=[
             GitHubRepo("api", "Python", f"https://github.com/{slug_of(domain)}/api"),
             GitHubRepo("worker", "Python", f"https://github.com/{slug_of(domain)}/worker"),
@@ -162,3 +170,33 @@ async def test_adopting_a_new_technology_between_researches_is_a_tech_change_sig
     assert signal["state"] == "verified"
     assert signal["evidence"] == "https://widget.intercom.io/widget/abc"
     assert {t["name"] for t in second["tech_stack"]} == {"Stripe", "Intercom"}
+
+
+async def test_a_role_missing_from_the_boards_raw_response_does_not_verify(client, fakes):
+    await signup(client)
+    d = new_domain()
+    fakes.fetcher.pages[f"https://{d}/"] = HOME_TEXT
+    fakes.llm.responses.append(llm_answer())
+    listing = acme_board(d)
+    listing.raw = listing.raw.replace("Account Executive", "Janitor")  # payload lacks the role
+    fakes.jobboards.listings[slug_of(d)] = listing
+
+    body = (await research(client, d)).json()
+
+    states = {r["title"]: r["state"] for r in body["open_roles"]}
+    assert states.get("Senior Backend Engineer") == "verified"
+    assert states.get("Account Executive") != "verified"
+
+
+async def test_a_listing_without_raw_response_cannot_verify(client, fakes):
+    await signup(client)
+    d = new_domain()
+    fakes.fetcher.pages[f"https://{d}/"] = HOME_TEXT
+    fakes.llm.responses.append(llm_answer())
+    listing = acme_board(d)
+    listing.raw = ""
+    fakes.jobboards.listings[slug_of(d)] = listing
+
+    body = (await research(client, d)).json()
+
+    assert all(r["state"] != "verified" for r in body["open_roles"])

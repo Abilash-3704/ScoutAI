@@ -58,9 +58,10 @@ class HttpJobBoard:
                 if response.status_code != 200:
                     continue
                 roles = parse(response.json())
+                raw = response.text
             except (httpx.HTTPError, ValueError, TypeError, AttributeError):
                 log.info("%s lookup for %s failed", board, slug, exc_info=True)
                 continue
             if roles:
-                return JobBoardListing(board, public_url.format(slug), roles)
+                return JobBoardListing(board, public_url.format(slug), roles, raw)
         return None
