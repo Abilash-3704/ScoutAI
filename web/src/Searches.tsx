@@ -285,6 +285,13 @@ export function Searches() {
               </Field>
             ))}
           </div>
+          <a
+            href={`/api/v1/searches/${search.id}/export.csv`}
+            download
+            className="self-start text-sm font-medium underline"
+          >
+            Export CSV
+          </a>
           <ul className="flex flex-col gap-3">
             {search.matches.map((m) => (
               <li key={m.id}>

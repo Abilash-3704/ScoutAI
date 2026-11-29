@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { DraftActions } from "./DraftActions";
 import { useToast } from "./Toast";
 import { Badge, Button, Card, Field, Input, Textarea } from "./ui";
 
 type Claim = { text: string; source: string; fact_id: number | null; mapped: boolean };
 type DraftFact = { id: number; kind: string; value: string; source_url: string; evidence: string };
-type Draft = {
+export type Draft = {
+  company_id?: number;
+  status?: "pending" | "approved" | "rejected" | "closed";
+  approved_version?: number | null;
+  reject_reason?: string | null;
+  company_name?: string;
+  account_status?: string;
   id: number;
   contact_role: string;
   version: number;
@@ -25,7 +32,7 @@ function claimTitle(claim: Claim, facts: DraftFact[]) {
 }
 
 /** The body with each claim wrapped in a <mark>: hover shows its Fact and source, unmapped ones are flagged. */
-function Highlighted({ draft }: { draft: Draft }) {
+export function Highlighted({ draft }: { draft: Draft }) {
   const { body, claim_check, facts } = draft;
   const spots = claim_check.claims
     .map((c) => ({ claim: c, at: body.indexOf(c.text) }))
@@ -250,6 +257,7 @@ function DraftCard({
           ))}
         </div>
       )}
+      <DraftActions draft={draft} onChange={onChange} onContacted={() => onChange({ ...draft, account_status: "contacted" })} />
       {history && (
         <ol aria-label="Versions" className="flex flex-col gap-2 border-t border-line pt-2">
           {history.map((v) => (
