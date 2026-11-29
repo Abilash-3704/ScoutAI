@@ -24,6 +24,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from scout.auth import current_user
 from scout.companies import Company, normalize_domain, research_company
 from scout.db import Base, User
+from scout.feeds import discover_from_feeds
 from scout.icps import Icp
 from scout.llm import LlmError
 from scout.prompts import load_prompt
@@ -162,6 +163,17 @@ async def _discover(app, queries: list[str], count: int) -> list[str]:
     return domains[:count]
 
 
+def _interleave(search_domains: list[str], feed_domains: list[str]) -> list[str]:
+    """Search and funding-feed candidates alternate, so a full Search still gets some of each.
+    Deduped by domain (first sighting wins)."""
+    merged: list[str] = []
+    for i in range(max(len(search_domains), len(feed_domains))):
+        for source in (search_domains, feed_domains):
+            if i < len(source) and source[i] not in merged:
+                merged.append(source[i])
+    return merged
+
+
 async def _set_match(app, match_id: int, status: str, error: str | None = None) -> None:
     async with app.state.db() as db:
         match = await db.get(Match, match_id)
@@ -206,7 +218,14 @@ async def run_search(ctx: dict[str, Any], search_id: int) -> None:
                 raise LlmError("The planner returned no search queries; try rephrasing.")
             search.planned_queries = queries
             await db.commit()
-            domains = await _discover(app, queries, search.count)
+            feed_domains = await discover_from_feeds(app, search.query)
+            try:
+                domains = await _discover(app, queries, search.count)
+            except Exception:
+                if not feed_domains:
+                    raise
+                domains = []
+            domains = _interleave(domains, feed_domains)[: search.count]
         except (LlmError, SearchNotConfigured) as exc:
             await _fail(db, search, str(exc), deps.clock.now())
             return

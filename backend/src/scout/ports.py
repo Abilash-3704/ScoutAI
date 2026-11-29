@@ -64,6 +64,20 @@ class GitHub(Protocol):
     async def organization(self, slug: str) -> GitHubOrg | None: ...
 
 
+@dataclass
+class FeedEntry:
+    title: str
+    link: str
+    summary: str
+    published: datetime | None
+
+
+class FeedReader(Protocol):
+    async def entries(self, url: str) -> list[FeedEntry]:
+        """The entries of one RSS/Atom feed, newest first as the feed lists them."""
+        ...
+
+
 class LlmClient(Protocol):
     async def complete_json(
         self, prompt: str, schema: dict[str, Any], model: str | None = None
