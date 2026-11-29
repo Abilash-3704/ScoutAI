@@ -4,7 +4,7 @@ import { DraftActions } from "./DraftActions";
 import { Highlighted } from "./DraftPanel";
 import type { Draft } from "./DraftPanel";
 import { useToast } from "./Toast";
-import { Badge, Card, PageHeader } from "./ui";
+import { Badge, Button, Card, PageHeader } from "./ui";
 
 const FILTERS = [
   { value: "pending", label: "Pending" },
@@ -31,6 +31,37 @@ export function Drafts() {
     };
   }, [status, toast]);
 
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const confident = (drafts ?? []).filter(
+    (d) => (d.status ?? "pending") === "pending" && d.claim_check.status === "passed",
+  );
+
+  async function bulkApprove() {
+    setBulkBusy(true);
+    try {
+      const r = await fetch("/api/v1/drafts/bulk-approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: confident.map((d) => ({ company_id: d.company_id, draft_id: d.id, version: d.version })),
+        }),
+      });
+      if (!r.ok) {
+        toast.error("Could not approve the drafts; try again");
+        return;
+      }
+      const out = (await r.json()) as { approved: (Draft & { draft_id: number })[]; skipped: { reason: string }[] };
+      const done = new Map(out.approved.map((d) => [d.draft_id, d]));
+      setDrafts((all) => all && all.map((x) => (done.has(x.id) ? { ...x, ...done.get(x.id)! } : x)));
+      toast.success(`Approved ${out.approved.length} ${out.approved.length === 1 ? "draft" : "drafts"}`);
+      if (out.skipped.length) toast.error(`${out.skipped.length} skipped: ${out.skipped[0].reason}`);
+    } catch {
+      toast.error("Could not reach the server; try again");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const replace = (n: Draft) => setDrafts((all) => all && all.map((x) => (x.id === n.id ? n : x)));
   const contacted = (companyId?: number) =>
     setDrafts((all) => all && all.map((x) => (x.company_id === companyId ? { ...x, account_status: "contacted" } : x)));
@@ -53,6 +84,14 @@ export function Drafts() {
           </button>
         ))}
       </div>
+      {status === "pending" && confident.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Button disabled={bulkBusy} onClick={bulkApprove}>
+            Approve {confident.length} high-confidence {confident.length === 1 ? "draft" : "drafts"}
+          </Button>
+          <span className="text-sm text-ink-soft">Only drafts whose claims are all backed by verified Facts.</span>
+        </div>
+      )}
       {drafts === null ? (
         <p className="text-sm text-ink-soft">Loading...</p>
       ) : drafts.length === 0 ? (
@@ -66,8 +105,10 @@ export function Drafts() {
                   <span className="font-medium">{d.company_name}</span>
                   <Badge>{d.contact_role}</Badge>
                   <Badge>Version {d.version}</Badge>
+                  {d.step_day != null && <Badge>Day {d.step_day}</Badge>}
+                  {d.copy_only && <Badge>Copy only</Badge>}
                 </div>
-                <span className="text-sm font-medium">{d.subject}</span>
+                {!d.copy_only && <span className="text-sm font-medium">{d.subject}</span>}
                 <Highlighted draft={d} />
                 {d.claim_check.claims.some((c) => !c.mapped) && (
                   <p className="text-sm text-amber-800">
