@@ -102,7 +102,7 @@ function ReportButton({ factId, label }: { factId: number; label: string }) {
   async function report() {
     setSending(true);
     try {
-      const r = await fetch(`/api/v1/facts/${factId}/reports`, {
+      const r = await fetch(`/api/v1/facts/${factId}/report`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),

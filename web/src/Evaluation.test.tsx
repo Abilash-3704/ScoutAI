@@ -20,7 +20,10 @@ const run = (over: Record<string, unknown> = {}) => ({
   hallucination_rate: 0.034,
   freshness_accuracy: 0.958,
   claim_check_pass_rate: 0.875,
-  details: {},
+  details: { unlabelled_facts: 0 },
+  configured_model: "claude-sonnet-5-5",
+  configured_prompt_version: "company_extract.v3",
+  needs_live_run: false,
   ...over,
 });
 
@@ -46,7 +49,7 @@ test("shows the latest run's four metrics with the model and prompt version", as
   expect(within(latest).getByText("Fact precision").nextSibling?.textContent).toBe("98.2%");
   expect(within(latest).getByText("Hallucination rate").nextSibling?.textContent).toBe("3.4%");
   expect(within(latest).getByText("Signal freshness accuracy").nextSibling?.textContent).toBe("95.8%");
-  expect(within(latest).getByText("Claim-check pass rate").nextSibling?.textContent).toBe("87.5%");
+  expect(within(latest).getByText("Claim validation pass rate").nextSibling?.textContent).toBe("87.5%");
   expect(within(latest).getByText(/claude-sonnet-5-5/)).toBeTruthy();
   expect(within(latest).getByText(/company_extract\.v3/)).toBeTruthy();
 });
@@ -85,4 +88,41 @@ test("a failed load raises a toast", async () => {
   renderWithToaster(<Evaluation />);
 
   expect(await screen.findByText("Could not load the evaluation")).toBeTruthy();
+});
+
+test("says what the hallucination rate and claim validation measure", async () => {
+  stub({ latest: run(), history: [run()], fact_reports: reports });
+  renderWithToaster(<Evaluation />);
+
+  const latest = await screen.findByRole("region", { name: "Latest run" });
+  expect(within(latest).getByText(/quote was not found on the page/)).toBeTruthy();
+  expect(within(latest).getByText(/structural/)).toBeTruthy();
+});
+
+test("flags a replay whose recordings predate the current prompt or model", async () => {
+  const stale = run({ needs_live_run: true, configured_prompt_version: "company_extract.v4" });
+  stub({ latest: stale, history: [stale], fact_reports: reports });
+  renderWithToaster(<Evaluation />);
+
+  const latest = await screen.findByRole("region", { name: "Latest run" });
+  const alert = within(latest).getByRole("alert");
+  expect(alert.textContent).toMatch(/company_extract\.v4/);
+  expect(alert.textContent).toMatch(/--live/);
+});
+
+test("does not flag a replay that matches the configuration", async () => {
+  stub({ latest: run(), history: [run()], fact_reports: reports });
+  renderWithToaster(<Evaluation />);
+
+  const latest = await screen.findByRole("region", { name: "Latest run" });
+  expect(within(latest).queryByRole("alert")).toBeNull();
+});
+
+test("shows how many shown facts had no label and so were not scored", async () => {
+  const r = run({ details: { unlabelled_facts: 7 } });
+  stub({ latest: r, history: [r], fact_reports: reports });
+  renderWithToaster(<Evaluation />);
+
+  const latest = await screen.findByRole("region", { name: "Latest run" });
+  expect(within(latest).getByText(/7 shown facts had no label/)).toBeTruthy();
 });

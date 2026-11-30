@@ -20,14 +20,19 @@ from sqlalchemy import delete, select
 from scout.companies import Company, research_company
 from scout.drafts import validate_claims
 from scout.enrichment import ENRICHMENT_KINDS
-from scout.evaluation import EvalRun
+from scout.evaluation import EvalRun, current_config
 from scout.facts import Fact
 from scout.ports import LlmClient
-from scout.prompts import load_prompt
 from scout.signals import Signal, freshness_windows, recency
 from scout.testing.fakes import FakeFetcher, FakeGitHub, FakeJobBoard, FixedClock
 
-PROMPT_NAME = "company_extract"
+RESERVED_SUFFIX = ".example"  # RFC 2606: no real company can own such a domain
+
+
+def app_state(db, settings, deps) -> SimpleNamespace:
+    """The slice of an app that research_company and run_eval use, for callers with no FastAPI app
+    (the eval command line, and the runner's sandbox with its own deps)."""
+    return SimpleNamespace(state=SimpleNamespace(db=db, settings=settings, deps=deps))
 
 
 @dataclass
@@ -67,15 +72,15 @@ class ReplayLlm:
 
 
 class RecordingLlm:
-    """Passes calls to a real model and keeps its answers."""
+    """Passes calls to a real model and keeps its last answer."""
 
     def __init__(self, inner: LlmClient) -> None:
         self._inner = inner
-        self.answers: list[dict[str, Any]] = []
+        self.last_answer: dict[str, Any] | None = None
 
     async def complete_json(self, prompt, schema, model=None) -> dict[str, Any]:
         answer = await self._inner.complete_json(prompt, schema, model=model)
-        self.answers.append(answer)
+        self.last_answer = answer
         return answer
 
 
@@ -99,6 +104,13 @@ async def _observe(app, suite: Suite, company: dict, llm: LlmClient) -> Observed
     """Research one Company from its snapshots, read the results, then remove all trace of it
     (the Company is shared research; domains in a suite are reserved `.example` names)."""
     domain = company["domain"]
+    if not domain.endswith(RESERVED_SUFFIX):
+        raise ValueError(f"{domain}: suite domains must be reserved `{RESERVED_SUFFIX}` names")
+    async with app.state.db() as db:
+        if await db.scalar(select(Company.id).where(Company.domain == domain)):
+            raise ValueError(
+                f"{domain}: a Company with this domain already exists; the run would delete it"
+            )
     fetcher = FakeFetcher()
     fetcher.pages = dict(company["pages"])
     deps = dataclasses.replace(
@@ -109,9 +121,7 @@ async def _observe(app, suite: Suite, company: dict, llm: LlmClient) -> Observed
         jobboards=FakeJobBoard(),
         github=FakeGitHub(),
     )
-    sandbox = SimpleNamespace(
-        state=SimpleNamespace(db=app.state.db, settings=app.state.settings, deps=deps)
-    )
+    sandbox = app_state(app.state.db, app.state.settings, deps)
     settings = app.state.settings
     try:
         await research_company(sandbox, domain)
@@ -144,9 +154,9 @@ async def _observe(app, suite: Suite, company: dict, llm: LlmClient) -> Observed
             draft = company.get("draft")
             passed = None
             if draft:
-                raw = {"claims": [_clean_claim_ref(c, verified) for c in draft["claims"]]}
+                raw = {"claims": [_clean_claim_ref(claim, verified) for claim in draft["claims"]]}
                 checked = validate_claims(raw, draft["body"], set(verified.values()))
-                passed = all(c["mapped"] for c in checked)
+                passed = all(claim["mapped"] for claim in checked)
             return Observed(
                 [{"kind": f.kind, "evidence": f.evidence, "state": f.state} for f in facts],
                 observed_signals,
@@ -172,22 +182,22 @@ async def run_eval(app, suite_dir: Path, llm: LlmClient | None = None) -> EvalRu
     per_company = []
     for company in suite.companies:
         observed = await _observe(app, suite, company, llm or ReplayLlm(company["recorded_extraction"]))
-        marks = {(l["kind"], l["evidence"]): l["label"] for l in company["labels"]["facts"]}
-        c = {"domain": company["domain"], "facts_shown": 0, "correct": 0, "incorrect": 0}
+        marks = {(m["kind"], m["evidence"]): m["label"] for m in company["labels"]["facts"]}
+        stats = {"domain": company["domain"], "facts_shown": 0, "correct": 0, "incorrect": 0}
         for f in observed.facts:
             total += 1
             label = marks.get((f["kind"], f["evidence"]))
             rejected += f["state"] == "rejected"
             incorrect += f["state"] != "rejected" and label == "incorrect"
             if f["state"] == "verified":
-                c["facts_shown"] += 1
+                stats["facts_shown"] += 1
                 if label is None:
                     unlabelled += 1
                 else:
                     shown += 1
                     correct += label == "correct"
-                    c["correct"] += label == "correct"
-                    c["incorrect"] += label == "incorrect"
+                    stats["correct"] += label == "correct"
+                    stats["incorrect"] += label == "incorrect"
         expected = {(s["type"], s["evidence"]): s["expected_recency"] for s in company["labels"]["signals"]}
         seen = {(s["type"], s["evidence"]): s["recency"] for s in observed.signals}
         for key, want in expected.items():
@@ -199,14 +209,14 @@ async def run_eval(app, suite_dir: Path, llm: LlmClient | None = None) -> EvalRu
             claim_total += 1
             claim_passed += observed.claims_passed
         missed += len(company["labels"].get("missed", []))
-        per_company.append(c)
+        per_company.append(stats)
 
+    configured = current_config(settings)
     if llm is None:
         mode, model, prompt_version = "replay", suite.recorded_model, suite.recorded_prompt_version
     else:
-        prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
-        mode, model = "live", settings.llm_model_company_extract
-        prompt_version = f"{prompt.name}.v{prompt.version}"
+        mode = "live"
+        model, prompt_version = configured
     run = EvalRun(
         created_at=app.state.deps.clock.now(),
         mode=mode,
@@ -218,6 +228,8 @@ async def run_eval(app, suite_dir: Path, llm: LlmClient | None = None) -> EvalRu
         freshness_accuracy=_rate(fresh_right, fresh_total),
         claim_check_pass_rate=_rate(claim_passed, claim_total),
         details={
+            "configured_model": configured[0],
+            "configured_prompt_version": configured[1],
             "facts_extracted": total,
             "facts_scored": shown,
             "unlabelled_facts": unlabelled,
@@ -242,15 +254,15 @@ async def propose_labels(app, path: Path, llm: LlmClient) -> None:
     suite = load_manifest(path.parent.parent / "manifest.json")
     recorder = RecordingLlm(llm)
     observed = await _observe(app, suite, company, recorder)
-    if recorder.answers:
-        company["recorded_extraction"] = recorder.answers[-1]
+    if recorder.last_answer is not None:
+        company["recorded_extraction"] = recorder.last_answer
     labels = company.setdefault("labels", {"facts": [], "missed": [], "signals": []})
-    known = {(l["kind"], l["evidence"]) for l in labels["facts"]}
+    known = {(m["kind"], m["evidence"]) for m in labels["facts"]}
     for f in observed.facts:
         if f["state"] != "rejected" and (f["kind"], f["evidence"]) not in known:
             known.add((f["kind"], f["evidence"]))
             labels["facts"].append({"kind": f["kind"], "evidence": f["evidence"], "label": None})
-    known_signals = {(l["type"], l["evidence"]) for l in labels["signals"]}
+    known_signals = {(m["type"], m["evidence"]) for m in labels["signals"]}
     for s in observed.signals:
         if (s["type"], s["evidence"]) not in known_signals:
             labels["signals"].append(

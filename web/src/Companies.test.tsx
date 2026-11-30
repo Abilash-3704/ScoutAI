@@ -61,7 +61,7 @@ function stubApi(researched: Record<string, unknown>, extra: Record<string, unkn
           json: async () => ({ ...researched, facts: [...(researched.facts as any[]), ...extra] }),
         };
       if (url === "/api/v1/companies/7") return { ok: true, status: 200, json: async () => researched };
-      if (/^\/api\/v1\/facts\/\d+\/reports$/.test(url) && method === "POST")
+      if (/^\/api\/v1\/facts\/\d+\/report$/.test(url) && method === "POST")
         return { ok: true, status: 201, json: async () => ({ id: 1 }) };
       throw new Error(`unexpected request ${method} ${url}`);
     }),
@@ -287,6 +287,6 @@ test("a fact can be reported as wrong without it changing on screen", async () =
   fireEvent.click(screen.getByRole("button", { name: "Report wrong fact: 2015" }));
 
   expect(await screen.findByText("Thanks, we recorded your report")).toBeTruthy();
-  expect(requests[requests.length - 1]).toMatchObject({ method: "POST", url: "/api/v1/facts/1/reports" });
+  expect(requests[requests.length - 1]).toMatchObject({ method: "POST", url: "/api/v1/facts/1/report" });
   expect(screen.getByText("2015")).toBeTruthy(); // the Fact is still shown
 });
