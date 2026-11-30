@@ -23,6 +23,7 @@ type Fact = {
 
 type Signal = {
   id: number;
+  fact_id: number; // the Signal's primary Fact, which a report is filed against
   type: string;
   summary: string;
   occurred_on: string;
@@ -94,6 +95,40 @@ const KIND_LABELS: Record<string, string> = {
 
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
 
+/** Tell us a shown Fact is wrong. It is recorded and counted on the Evaluation page; the Fact stays as it is. */
+function ReportButton({ factId, label }: { factId: number; label: string }) {
+  const [sending, setSending] = useState(false);
+
+  async function report() {
+    setSending(true);
+    try {
+      const r = await fetch(`/api/v1/facts/${factId}/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (r.ok) toast.success("Thanks, we recorded your report");
+      else toast.error("Could not send your report", ERROR_TOAST);
+    } catch {
+      toast.error("Could not send your report", ERROR_TOAST);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      className="mt-1 h-auto px-0 py-0 text-xs text-ink-soft underline"
+      disabled={sending}
+      aria-label={`Report wrong fact: ${label}`}
+      onClick={report}
+    >
+      Report wrong fact
+    </Button>
+  );
+}
+
 function FactRow({ fact }: { fact: Fact }) {
   return (
     <li className="border-b border-line py-3 last:border-b-0">
@@ -115,6 +150,9 @@ function FactRow({ fact }: { fact: Fact }) {
       >
         {fact.source_url}
       </a>
+      <div>
+        <ReportButton factId={fact.id} label={fact.value} />
+      </div>
     </li>
   );
 }
@@ -149,6 +187,9 @@ function SignalRow({ signal }: { signal: Signal }) {
         &ldquo;{signal.evidence}&rdquo;
       </blockquote>
       <SourceLink url={signal.source_url} />
+      <div>
+        <ReportButton factId={signal.fact_id} label={signal.summary} />
+      </div>
       {signal.corroborations.length > 0 && (
         <div className="mt-1 text-xs text-ink-soft">
           <span>Also reported by</span>
