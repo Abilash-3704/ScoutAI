@@ -2,7 +2,7 @@
 
 Seams: the companies REST API in-process, with fake LLM, fetcher and clock."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 from asgi_lifespan import LifespanManager
@@ -27,7 +27,7 @@ def with_signals(signals, facts=()):
 
 
 async def research_with(client, fakes, pages, signals):
-    await signup(client)
+    await signup(client, remember_me=True)
     d = new_domain()
     for path, text in pages.items():
         fakes.fetcher.pages[f"https://{d}/{path}"] = text
@@ -103,6 +103,8 @@ async def test_signals_are_a_timeline_newest_first(client, fakes):
 async def test_re_researching_replaces_signals(client, fakes):
     d, body = await research_with(client, fakes, {"blog": NEWS_TEXT}, [funding()])
     fakes.llm.responses.append(with_signals([]))
+    fakes.clock.set(fakes.clock.now() + timedelta(days=8))  # past the reuse window
+    fakes.fetcher.pages[f"https://{d}/blog"] = NEWS_TEXT + " More news soon."  # new content
 
     again = (await research(client, d)).json()
 

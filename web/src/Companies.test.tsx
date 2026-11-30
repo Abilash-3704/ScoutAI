@@ -44,7 +44,11 @@ const unverifiedFact = fact({
   evidence: "Acme builds invoicing software",
 });
 
-function stubApi(researched: Record<string, unknown>, extra: Record<string, unknown>[] = []) {
+function stubApi(
+  researched: Record<string, unknown>,
+  extra: Record<string, unknown>[] = [],
+  dug?: Record<string, unknown> | number,
+) {
   const requests: { method: string; url: string; body?: any }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -60,6 +64,10 @@ function stubApi(researched: Record<string, unknown>, extra: Record<string, unkn
           status: 200,
           json: async () => ({ ...researched, facts: [...(researched.facts as any[]), ...extra] }),
         };
+      if (url === "/api/v1/companies/7/dig-deeper" && method === "POST" && dug !== undefined)
+        return typeof dug === "number"
+          ? { ok: false, status: dug, json: async () => ({ detail: "boom" }) }
+          : { ok: true, status: 200, json: async () => dug };
       if (url === "/api/v1/companies/7") return { ok: true, status: 200, json: async () => researched };
       if (/^\/api\/v1\/facts\/\d+\/report$/.test(url) && method === "POST")
         return { ok: true, status: 201, json: async () => ({ id: 1 }) };
@@ -289,4 +297,33 @@ test("a fact can be reported as wrong without it changing on screen", async () =
   expect(await screen.findByText("Thanks, we recorded your report")).toBeTruthy();
   expect(requests[requests.length - 1]).toMatchObject({ method: "POST", url: "/api/v1/facts/1/report" });
   expect(screen.getByText("2015")).toBeTruthy(); // the Fact is still shown
+});
+
+test("dig deeper asks for fresh research and shows the new facts", async () => {
+  const requests = stubApi(
+    company(),
+    [],
+    company({ facts: [fact(), fact({ id: 3, kind: "size_estimate", value: "200 customers" })] }),
+  );
+  renderWithToaster(<Companies />);
+  await research();
+  await screen.findByText("Acme");
+  expect(screen.queryByText("200 customers")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Dig deeper" }));
+
+  expect(await screen.findByText("200 customers")).toBeTruthy();
+  expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/companies/7/dig-deeper")).toBe(true);
+});
+
+test("a failed dig deeper keeps what was shown and toasts an error", async () => {
+  stubApi(company(), [], 502);
+  renderWithToaster(<Companies />);
+  await research();
+  await screen.findByText("Acme");
+
+  fireEvent.click(screen.getByRole("button", { name: "Dig deeper" }));
+
+  expect(await screen.findByText("boom")).toBeTruthy();
+  expect(screen.getByText("2015")).toBeTruthy();
 });

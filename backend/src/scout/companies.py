@@ -4,6 +4,7 @@ extract Facts with evidence quotes, and verify every quote against the saved pag
 Companies, pages, Facts and suggested contacts are shared research (no owning user): see
 docs/adr/0001-shared-company-research.md."""
 
+import hashlib
 import re
 from datetime import datetime, timedelta
 from typing import Any
@@ -42,6 +43,7 @@ FACT_KINDS = {
     "leadership",
     "stage",  # funding stage such as "Series A", used by fit scoring
 }
+ENRICHMENT_PAGE_KINDS = {"jobs", "tech", "github"}
 MAX_PAGE_CHARS_IN_PROMPT = 12000
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 
@@ -56,6 +58,8 @@ class Company(Base):
     prompt_version: Mapped[str | None] = mapped_column(String(100))
     extract_model: Mapped[str | None] = mapped_column(String(100))
     last_researched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Fingerprint of the pages (and prompt and model) the stored Facts were extracted from.
+    extraction_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -159,7 +163,9 @@ async def _company_json(
     }
 
 
-async def _gather_pages(db, company: Company, app) -> tuple[list[Page], FetchedPage | None]:
+async def _gather_pages(
+    db, company: Company, app, *, dig_deeper: bool = False
+) -> tuple[list[Page], FetchedPage | None]:
     """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped.
 
     Home comes first; its links decide the rest (see scout.discovery). Cached pages keep no
@@ -168,7 +174,9 @@ async def _gather_pages(db, company: Company, app) -> tuple[list[Page], FetchedP
     settings, deps = app.state.settings, app.state.deps
     now = deps.clock.now()
     fresh_after = now - timedelta(days=settings.page_cache_days)
-    limit = settings.max_pages_per_company
+    limit = settings.max_pages_per_company + (
+        settings.dig_deeper_extra_pages if dig_deeper else 0
+    )
     pages: list[Page] = []
     links: list[tuple[str, str]] = []
     home: FetchedPage | None = None
@@ -176,7 +184,7 @@ async def _gather_pages(db, company: Company, app) -> tuple[list[Page], FetchedP
     async def get(url: str, kind: str, first: bool) -> None:
         nonlocal links, home
         page = await db.scalar(select(Page).where(Page.url == url))
-        if page is not None and page.fetched_at >= fresh_after:
+        if not dig_deeper and page is not None and page.fetched_at >= fresh_after:
             pages.append(page)
             return
         try:
@@ -209,7 +217,16 @@ def _render_pages(pages: list[Page]) -> str:
     )
 
 
-async def research_company(app, domain: str) -> Company:
+def _extraction_hash(pages: list[Page], prompt_id: str, model: str) -> str:
+    """Same pages, same text, same prompt and model: the same extraction would come back."""
+    parts = sorted(f"{page.url}\0{hashlib.sha256(page.text.encode()).hexdigest()}" for page in pages)
+    return hashlib.sha256("\n".join([prompt_id, model, *parts]).encode()).hexdigest()
+
+
+async def research_company(app, domain: str, *, dig_deeper: bool = False) -> Company:
+    """Research a Company. Research inside the reuse window is returned as is; dig_deeper
+    ignores the window and the page cache and looks at extra pages. Pages whose text is
+    unchanged since the last extraction skip the LLM."""
     settings, deps = app.state.settings, app.state.deps
     thresholds = Thresholds(
         verified=settings.evidence_verified_threshold,
@@ -221,14 +238,24 @@ async def research_company(app, domain: str) -> Company:
             company = Company(domain=domain, low_data=True)
             db.add(company)
             await db.flush()
-        pages, home = await _gather_pages(db, company, app)
+        elif (
+            not dig_deeper
+            and company.last_researched_at is not None
+            and company.last_researched_at
+            >= deps.clock.now() - timedelta(days=settings.research_reuse_days)
+        ):
+            return company
+        pages, home = await _gather_pages(db, company, app, dig_deeper=dig_deeper)
         previous_tech = await tech_names(db, company)
         by_url = {page.url: page for page in pages}
 
         raw: dict[str, Any] = {}
         prompt = load_prompt(settings.prompts_dir, PROMPT_NAME)
         model = settings.llm_model_company_extract
-        if pages:
+        prompt_id = f"{prompt.name}.v{prompt.version}"
+        fingerprint = _extraction_hash(pages, prompt_id, model)
+        unchanged = bool(pages) and fingerprint == company.extraction_hash
+        if pages and not unchanged:
             try:
                 raw = await deps.llm.complete_json(
                     prompt.render(domain=domain, pages=_render_pages(pages)),
@@ -243,35 +270,49 @@ async def research_company(app, domain: str) -> Company:
                 raise HTTPException(status_code=502, detail=str(exc))
 
         now = deps.clock.now()
-        await db.execute(delete(Fact).where(Fact.company_id == company.id))
-        await db.execute(delete(SuggestedContact).where(SuggestedContact.company_id == company.id))
+        verified = None
+        if not unchanged:
+            await db.execute(delete(Fact).where(Fact.company_id == company.id))
+            await db.execute(delete(SuggestedContact).where(SuggestedContact.company_id == company.id))
 
-        verified = 0
-        for item in raw.get("facts") or []:
-            if not isinstance(item, dict):
-                continue
-            kind, value = clean_text(item.get("kind")), clean_text(item.get("value"))
-            url, evidence = clean_text(item.get("source_url")), clean_text(item.get("evidence"))
-            page = by_url.get(url)
-            # No source, no quote, or a source we never saved: not a usable Fact, not stored.
-            if kind not in FACT_KINDS or not value or not evidence or page is None:
-                continue
-            result = match_evidence(evidence, page.text, thresholds)
-            verified += result.state == "verified"
-            await add_fact(
-                db,
-                company_id=company.id,
-                page=page,
-                kind=kind,
-                value=value,
-                evidence=evidence,
-                state=result.state,
-                confidence=result.score,
-                extracted_at=now,
+            verified = 0
+            for item in raw.get("facts") or []:
+                if not isinstance(item, dict):
+                    continue
+                kind, value = clean_text(item.get("kind")), clean_text(item.get("value"))
+                url, evidence = clean_text(item.get("source_url")), clean_text(item.get("evidence"))
+                page = by_url.get(url)
+                # No source, no quote, or a source we never saved: not a usable Fact, not stored.
+                if kind not in FACT_KINDS or not value or not evidence or page is None:
+                    continue
+                result = match_evidence(evidence, page.text, thresholds)
+                verified += result.state == "verified"
+                await add_fact(
+                    db,
+                    company_id=company.id,
+                    page=page,
+                    kind=kind,
+                    value=value,
+                    evidence=evidence,
+                    state=result.state,
+                    confidence=result.score,
+                    extracted_at=now,
+                )
+
+            await store_signals(db, company, raw.get("signals") or [], by_url, thresholds, now, settings)
+        else:
+            # Extraction is kept; only the Facts that came from job boards, GitHub and tech
+            # detection are rebuilt below (their Signals go with them).
+            await db.execute(
+                delete(Fact).where(
+                    Fact.company_id == company.id,
+                    Fact.page_id.in_(
+                        select(Page.id).where(
+                            Page.company_id == company.id, Page.kind.in_(ENRICHMENT_PAGE_KINDS)
+                        )
+                    ),
+                )
             )
-
-        await store_signals(db, company, raw.get("signals") or [], by_url, thresholds, now, settings)
-
         await add_hiring(db, company, deps, settings, thresholds, now)
         await add_tech(db, company, deps, settings, thresholds, now, home, previous_tech)
 
@@ -302,9 +343,11 @@ async def research_company(app, domain: str) -> Company:
                 )
             )
 
-        company.name = clean_text(raw.get("name")) or company.name
-        company.low_data = verified < settings.low_data_min_facts
-        company.prompt_version = f"{prompt.name}.v{prompt.version}"
+        if not unchanged:
+            company.name = clean_text(raw.get("name")) or company.name
+            company.low_data = verified < settings.low_data_min_facts
+        company.extraction_hash = fingerprint
+        company.prompt_version = prompt_id
         company.extract_model = model
         company.last_researched_at = now
         await db.commit()
@@ -348,6 +391,25 @@ async def get_company(
             db,
             company,
             include_unverified,
+            request.app.state.deps.clock,
+            request.app.state.settings,
+            user,
+        )
+
+
+@router.post("/{company_id}/dig-deeper")
+async def dig_deeper(company_id: int, request: Request, user: User = Depends(current_user)):
+    async with request.app.state.db() as db:
+        company = await db.get(Company, company_id)
+        if company is None:
+            raise HTTPException(status_code=404, detail="Company not found")
+        domain = company.domain
+    await research_company(request.app, domain, dig_deeper=True)
+    async with request.app.state.db() as db:
+        return await _company_json(
+            db,
+            await db.get(Company, company_id),
+            False,
             request.app.state.deps.clock,
             request.app.state.settings,
             user,
