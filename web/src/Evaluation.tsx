@@ -16,6 +16,10 @@ type Run = {
   hallucination_rate: number | null;
   freshness_accuracy: number | null;
   claim_check_pass_rate: number | null;
+  details: { unlabelled_facts?: number };
+  configured_model: string;
+  configured_prompt_version: string;
+  needs_live_run: boolean;
 };
 
 type FactReports = { total: number; facts_reported: number; facts_shown: number; report_rate: number | null };
@@ -24,9 +28,9 @@ type Evaluation = { latest: Run | null; history: Run[]; fact_reports: FactReport
 
 const METRICS: { key: keyof Run; label: string; hint: string }[] = [
   { key: "fact_precision", label: "Fact precision", hint: "Shown Facts that a human marked correct (goal: 95% or more)" },
-  { key: "hallucination_rate", label: "Hallucination rate", hint: "Facts the model made up or got wrong (lower is better)" },
+  { key: "hallucination_rate", label: "Hallucination rate", hint: "Facts whose quote was not found on the page, or that a human labelled incorrect (lower is better)" },
   { key: "freshness_accuracy", label: "Signal freshness accuracy", hint: "Signals labelled recent or stale correctly" },
-  { key: "claim_check_pass_rate", label: "Claim-check pass rate", hint: "Drafts whose claims are all backed by a verified Fact" },
+  { key: "claim_check_pass_rate", label: "Claim validation pass rate", hint: "Drafts where every claim passes the claim checker's structural validation: its words are in the email and it maps to a verified Fact or the seller profile. It does not judge whether the model's mapping is right" },
 ];
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${(value * 100).toFixed(1)}%`);
@@ -61,6 +65,19 @@ export function Evaluation() {
             {when(latest.created_at)} · {latest.model} · {latest.prompt_version} · {plural(latest.companies, "company")} ·{" "}
             {latest.mode === "replay" ? "replayed from recorded model output" : "live model"}
           </p>
+          {latest.needs_live_run && (
+            <p role="alert" className="mb-3 rounded border border-line p-2 text-sm">
+              This replay used recordings made with {latest.model} and {latest.prompt_version}, but the app is now
+              configured for {latest.configured_model} and {latest.configured_prompt_version}. A replay cannot
+              measure that change: run <code>uv run python -m scout.evalcli run --live</code>.
+            </p>
+          )}
+          {!!latest.details?.unlabelled_facts && (
+            <p className="mb-3 text-sm text-ink-soft">
+              {plural(latest.details.unlabelled_facts, "shown fact")} had no label and {latest.details.unlabelled_facts === 1 ? "was" : "were"} not
+              scored for precision.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {METRICS.map(({ key, label, hint }) => (
               <Card key={key} className="flex flex-col gap-1">
@@ -77,7 +94,7 @@ export function Evaluation() {
         <h2 className="mb-2 text-lg">Fact reports</h2>
         <p className="text-sm text-ink-soft">
           Users have filed {plural(reports.total, "report")} covering {plural(reports.facts_reported, "fact")}
-          {reports.report_rate != null && ` (${percent(reports.report_rate)} of the ${reports.facts_shown} facts shown)`}.
+          {reports.report_rate != null && ` (${percent(reports.report_rate)} of the ${reports.facts_shown} facts currently shown)`}.
           A report never changes a fact on its own.
         </p>
       </section>
@@ -94,7 +111,7 @@ export function Evaluation() {
                 <th className="py-2 pr-3 font-medium">Precision</th>
                 <th className="py-2 pr-3 font-medium">Hallucination</th>
                 <th className="py-2 pr-3 font-medium">Freshness</th>
-                <th className="py-2 font-medium">Claim check</th>
+                <th className="py-2 font-medium">Claim validation</th>
               </tr>
             </thead>
             <tbody>

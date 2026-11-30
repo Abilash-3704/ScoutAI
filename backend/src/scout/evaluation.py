@@ -8,16 +8,23 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import Float, ForeignKey, Integer, String, Text, func, select
-from sqlalchemy import DateTime
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.auth import current_user
 from scout.db import Base, User
 from scout.facts import Fact, displayable_filters
+from scout.prompts import load_prompt
 
 HISTORY_LIMIT = 50
+EXTRACT_PROMPT = "company_extract"
+
+
+def current_config(settings) -> tuple[str, str]:
+    """The model and prompt version the research pipeline would use right now."""
+    prompt = load_prompt(settings.prompts_dir, EXTRACT_PROMPT)
+    return settings.llm_model_company_extract, f"{prompt.name}.v{prompt.version}"
 
 
 class EvalRun(Base):
@@ -55,7 +62,11 @@ class FactReportIn(BaseModel):
     reason: str = Field(default="", max_length=1000)
 
 
-def run_json(run: EvalRun) -> dict:
+def run_json(run: EvalRun, configured: tuple[str, str]) -> dict:
+    """A run as the API shows it. A replay run reports the model and prompt version its recordings
+    came from; `needs_live_run` says those no longer match the configured ones, so the replay
+    cannot tell how the current prompt or model performs."""
+    model, prompt_version = configured
     return {
         "id": run.id,
         "created_at": run.created_at,
@@ -68,17 +79,27 @@ def run_json(run: EvalRun) -> dict:
         "freshness_accuracy": run.freshness_accuracy,
         "claim_check_pass_rate": run.claim_check_pass_rate,
         "details": run.details,
+        "configured_model": model,
+        "configured_prompt_version": prompt_version,
+        "needs_live_run": run.mode == "replay"
+        and (run.model, run.prompt_version) != (model, prompt_version),
     }
 
 
 async def fact_report_metrics(db) -> dict:
-    """Live counts: reports received, and how many distinct Facts they cover, against the number
-    of Facts users can currently see."""
-    total = await db.scalar(select(func.count()).select_from(FactReport))
-    reported = await db.scalar(select(func.count(func.distinct(FactReport.fact_id))))
-    shown = await db.scalar(
-        select(func.count()).select_from(Fact).where(*displayable_filters(False))
+    """Live counts over the Facts users can currently see: reports on them, how many distinct Facts
+    those cover, and that as a share of the Facts shown. A report whose Fact was deleted or is no
+    longer displayed is outside all three, so the rate cannot pass 100%."""
+    shown_facts = select(Fact.id).where(*displayable_filters(False))
+    total = await db.scalar(
+        select(func.count()).select_from(FactReport).where(FactReport.fact_id.in_(shown_facts))
     )
+    reported = await db.scalar(
+        select(func.count(func.distinct(FactReport.fact_id))).where(
+            FactReport.fact_id.in_(shown_facts)
+        )
+    )
+    shown = await db.scalar(select(func.count()).select_from(shown_facts.subquery()))
     return {
         "total": total or 0,
         "facts_reported": reported or 0,
@@ -90,7 +111,8 @@ async def fact_report_metrics(db) -> dict:
 router = APIRouter(prefix="/api/v1")
 
 
-@router.post("/facts/{fact_id}/reports", status_code=201)
+@router.post("/facts/{fact_id}/report", status_code=201)  # the path in PRD.md
+@router.post("/facts/{fact_id}/reports", status_code=201, include_in_schema=False)  # alias
 async def report_fact(
     fact_id: int,
     body: FactReportIn,
@@ -127,12 +149,13 @@ async def report_fact(
 
 @router.get("/evaluation")
 async def evaluation(request: Request, user: User = Depends(current_user)):
+    configured = current_config(request.app.state.settings)
     async with request.app.state.db() as db:
         runs = (
             await db.scalars(select(EvalRun).order_by(EvalRun.id.desc()).limit(HISTORY_LIMIT))
         ).all()
         return {
-            "latest": run_json(runs[0]) if runs else None,
-            "history": [run_json(r) for r in runs],
+            "latest": run_json(runs[0], configured) if runs else None,
+            "history": [run_json(r, configured) for r in runs],
             "fact_reports": await fact_report_metrics(db),
         }

@@ -12,7 +12,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from test_auth import signup
 
 from scout.app import create_app
@@ -165,6 +165,81 @@ async def test_a_run_is_offline_and_leaves_no_research_behind(app, fakes, tmp_pa
             select(func.count()).select_from(Company).where(Company.domain.like("%.eval.example"))
         )
     assert left == 0
+
+
+async def test_a_suite_company_on_a_real_domain_is_refused_and_nothing_is_deleted(app, tmp_path):
+    real = company_a()
+    real["domain"] = "acme-eval-real.com"
+    async with app.state.db() as db:
+        db.add(Company(domain="acme-eval-real.com", low_data=False))
+        await db.commit()
+    suite = write_suite(tmp_path / "suite", real)
+
+    with pytest.raises(ValueError, match="reserved"):
+        await run_eval(app, suite)
+
+    async with app.state.db() as db:
+        assert await db.scalar(select(Company).where(Company.domain == "acme-eval-real.com"))
+        await db.execute(delete(Company).where(Company.domain == "acme-eval-real.com"))
+        await db.commit()
+
+
+async def test_an_existing_company_on_a_suite_domain_is_never_deleted(app, tmp_path):
+    async with app.state.db() as db:
+        db.add(Company(domain="acme.eval.example", name="Someone's real research"))
+        await db.commit()
+    suite = write_suite(tmp_path / "suite", company_a())
+
+    try:
+        with pytest.raises(ValueError, match="already exists"):
+            await run_eval(app, suite)
+        async with app.state.db() as db:
+            kept = await db.scalar(select(Company).where(Company.domain == "acme.eval.example"))
+        assert kept is not None and kept.name == "Someone's real research"
+    finally:
+        async with app.state.db() as db:
+            await db.execute(delete(Company).where(Company.domain == "acme.eval.example"))
+            await db.commit()
+
+
+async def test_a_replay_run_also_stores_the_configured_model_and_prompt_version(app, tmp_path):
+    suite = write_suite(tmp_path / "suite", company_a())
+
+    run = await run_eval(app, suite)
+
+    assert run.details["configured_model"] == app.state.settings.llm_model_company_extract
+    assert run.details["configured_prompt_version"].startswith("company_extract.v")
+
+
+async def test_the_evaluation_endpoint_flags_a_replay_whose_recording_is_out_of_date(
+    app, client, tmp_path
+):
+    suite = write_suite(tmp_path / "suite", company_b())  # recorded as company_extract.v3
+    await run_eval(app, suite)
+    await signup(client)
+
+    latest = (await client.get("/api/v1/evaluation")).json()["latest"]
+
+    assert latest["configured_model"] == app.state.settings.llm_model_company_extract
+    assert latest["configured_prompt_version"].startswith("company_extract.v")
+    differs = latest["prompt_version"] != latest["configured_prompt_version"]
+    assert latest["needs_live_run"] == differs
+
+
+async def test_a_replay_matching_the_configuration_does_not_need_a_live_run(app, client, tmp_path):
+    from scout.evaluation import current_config
+
+    model, prompt = current_config(app.state.settings)
+    suite = write_suite(tmp_path / "suite", company_b())
+    manifest = json.loads((suite / "manifest.json").read_text())
+    manifest.update(recorded_model=model, recorded_prompt_version=prompt)
+    (suite / "manifest.json").write_text(json.dumps(manifest))
+    await run_eval(app, suite)
+    await signup(client)
+
+    latest = (await client.get("/api/v1/evaluation")).json()["latest"]
+
+    assert latest["needs_live_run"] is False
 
 
 async def test_a_replay_run_is_stored_with_the_recorded_model_and_prompt_version(app, tmp_path):

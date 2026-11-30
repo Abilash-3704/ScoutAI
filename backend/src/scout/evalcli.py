@@ -7,11 +7,10 @@
 import argparse
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
 from scout.config import Settings
 from scout.db import make_engine, make_sessionmaker, run_migrations
-from scout.evalrunner import propose_labels, run_eval
+from scout.evalrunner import app_state, propose_labels, run_eval
 from scout.jobs import InlineJobQueue
 from scout.wiring import build_dependencies
 
@@ -31,9 +30,7 @@ async def main(argv: list[str] | None = None) -> None:
         await asyncio.to_thread(run_migrations, settings.database_url)
     engine = make_engine(settings.database_url)
     deps = build_dependencies(settings, InlineJobQueue())
-    app = SimpleNamespace(
-        state=SimpleNamespace(db=make_sessionmaker(engine), settings=settings, deps=deps)
-    )
+    app = app_state(make_sessionmaker(engine), settings, deps)
     try:
         if args.command == "propose":
             await propose_labels(app, args.company_file, deps.llm)
