@@ -1,7 +1,13 @@
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
-import { ToastProvider } from "./Toast";
+import { Toaster } from "@/components/ui/sonner";
 
-/** Render a component that uses toasts, inside the provider App normally supplies. */
-export const renderWithToasts = (ui: ReactElement) => render(ui, { wrapper: ToastProvider });
+/** Render a component that raises toasts, next to the <Toaster /> App normally mounts. */
+export const renderWithToaster = (ui: ReactElement) =>
+  render(
+    <>
+      {ui}
+      <Toaster />
+    </>,
+  );

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Companies } from "./Companies";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -74,7 +74,7 @@ async function research(domain = "acme.example") {
 
 test("researching a domain shows verified facts with a link to their source and the evidence", async () => {
   const requests = stubApi(company());
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
 
   await research();
 
@@ -88,7 +88,7 @@ test("researching a domain shows verified facts with a link to their source and 
 
 test("unverified facts are hidden until the toggle is switched on", async () => {
   stubApi(company(), [unverifiedFact]);
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
   await screen.findByText("Acme");
 
@@ -104,7 +104,7 @@ test("unverified facts are hidden until the toggle is switched on", async () => 
 
 test("a company with little data is labelled low data", async () => {
   stubApi(company({ low_data: true }));
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
   expect(await screen.findByText("low data")).toBeTruthy();
@@ -123,7 +123,7 @@ test("the most recent match is shown with its search query, ICP and scores", asy
       },
     }),
   );
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
   expect(await screen.findByText("Score 88")).toBeTruthy();
@@ -141,7 +141,7 @@ test("suggested contacts show a name and link only when one was found", async ()
       ],
     }),
   );
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
   expect(await screen.findByText("Head of Sales")).toBeTruthy();
@@ -187,7 +187,7 @@ test("signals show a timeline with date, strength, recency, quote and source lin
       ],
     }),
   );
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
   expect(await screen.findByText("Series A of $10M")).toBeTruthy();
@@ -206,7 +206,7 @@ test("signals show a timeline with date, strength, recency, quote and source lin
 
 test("without signals the timeline says so", async () => {
   stubApi(company());
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
   expect(await screen.findByText("No verified signals yet.")).toBeTruthy();
@@ -217,10 +217,10 @@ test("a research error is shown", async () => {
     "fetch",
     vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ detail: "No language model is configured." }) })),
   );
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
   await research();
 
-  expect((await screen.findByRole("alert")).textContent).toContain("No language model is configured.");
+  expect(await screen.findByText("No language model is configured.", { exact: false })).toBeTruthy();
 });
 
 test("open roles and tech stack are shown with their sources", async () => {
@@ -248,7 +248,7 @@ test("open roles and tech stack are shown with their sources", async () => {
       ],
     }),
   );
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
 
   await research();
 
@@ -267,7 +267,7 @@ test("open roles and tech stack are shown with their sources", async () => {
 
 test("a company without open roles or detected tech shows neither section", async () => {
   stubApi(company());
-  renderWithToasts(<Companies />);
+  renderWithToaster(<Companies />);
 
   await research();
 

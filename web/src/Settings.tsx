@@ -1,7 +1,11 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { FormEvent, useEffect, useState } from "react";
 
-import { useToast } from "./Toast";
-import { Button, Card, Field, Input, PageHeader } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Field, PageHeader } from "./ui";
 
 type Entry = { id: number; kind: "company" | "domain" | "industry"; value: string };
 
@@ -15,13 +19,12 @@ const KINDS: { kind: Entry["kind"]; heading: string; hint: string; note?: string
 export function Settings() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const toast = useToast();
 
   useEffect(() => {
     fetch("/api/v1/exclusions")
       .then((r) => (r.ok ? r.json() : []))
       .then(setEntries)
-      .catch(() => toast.error("Could not load your exclusion lists"));
+      .catch(() => toast.error("Could not load your exclusion lists", ERROR_TOAST));
   }, [toast]);
 
   async function add(e: FormEvent, kind: string) {
@@ -33,7 +36,7 @@ export function Settings() {
     });
     const body = await r.json().catch(() => null);
     if (!r.ok) {
-      toast.error(typeof body?.detail === "string" ? body.detail : "Could not add that entry");
+      toast.error(typeof body?.detail === "string" ? body.detail : "Could not add that entry", ERROR_TOAST);
       return;
     }
     setEntries((cur) => (cur.some((x) => x.id === body.id) ? cur : [...cur, body]));
@@ -46,7 +49,7 @@ export function Settings() {
     if (r.ok) {
       setEntries((cur) => cur.filter((x) => x.id !== id));
       toast.success("Removed from your exclusions");
-    } else toast.error("Could not remove that entry");
+    } else toast.error("Could not remove that entry", ERROR_TOAST);
   }
 
   return (

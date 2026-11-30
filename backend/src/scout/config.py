@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     llm_model_icp_parse: str = "claude-haiku-5-5"
     llm_model_company_extract: str = "claude-sonnet-5-5"
     llm_model_query_plan: str = "claude-haiku-5-5"
+    llm_model_draft: str = "claude-sonnet-5-5"
     # Discovery. Tavily is the default SearchProvider (plain TAVILY_API_KEY). Exa is the
     # fallback on rate-limit/quota errors but is OFF unless SCOUT_EXA_ENABLED=true: confirm
     # Exa's terms allow storing results before turning it on (EXA_API_KEY).

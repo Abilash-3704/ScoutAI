@@ -1,7 +1,14 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
-import { useToast } from "./Toast";
-import { Badge, Button, Card, Field, Input, PageHeader, Textarea } from "./ui";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Field, PageHeader } from "./ui";
 
 type Match = {
   id: number;
@@ -80,7 +87,7 @@ const STATUS_LABELS: Record<Match["status"], string> = {
   failed: "Failed",
 };
 
-export function Searches() {
+export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number) => void } = {}) {
   const [query, setQuery] = useState("");
   const [count, setCount] = useState("20");
   const [icpId, setIcpId] = useState("");
@@ -90,7 +97,6 @@ export function Searches() {
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
-  const toast = useToast();
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const source = useRef<EventSource | null>(null);
   const searchId = search?.id;
@@ -162,14 +168,14 @@ export function Searches() {
       });
       const body = await r.json().catch(() => null);
       if (!r.ok) {
-        toast.error(typeof body?.detail === "string" ? body.detail : "Could not start the search; check your input");
+        toast.error(typeof body?.detail === "string" ? body.detail : "Could not start the search; check your input", ERROR_TOAST);
         return;
       }
       setControls(DEFAULT_CONTROLS);
       setSearch(body as SearchState);
       if ((body as SearchState).status === "running") follow((body as SearchState).id);
     } catch {
-      toast.error("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again", ERROR_TOAST);
     } finally {
       setBusy(false);
     }
@@ -182,7 +188,7 @@ export function Searches() {
   useEffect(() => {
     const s = outcome.current;
     if (!s || s.id !== searchId) return;
-    if (searchStatus === "failed") toast.error(s.error ?? "The search failed; try again");
+    if (searchStatus === "failed") toast.error(s.error ?? "The search failed; try again", ERROR_TOAST);
     if (searchStatus === "completed") {
       const failed = s.matches.filter((m) => m.status === "failed").length;
       const hiddenCount = hiddenRef.current.size;
@@ -193,7 +199,7 @@ export function Searches() {
       );
       if (s.error) toast.info(s.error);
     }
-  }, [searchId, searchStatus, toast]);
+  }, [searchId, searchStatus]);
 
   const canStart = !busy && (query.trim() !== "" || icpId !== "");
 
@@ -212,18 +218,17 @@ export function Searches() {
         <div className="flex items-end gap-3">
           {icps.length > 0 && (
             <Field label="Or use an ICP" className="flex-1">
-              <select
-                className="h-10 w-full rounded-field border border-line bg-surface px-3 text-sm"
+              <NativeSelect
                 value={icpId}
                 onChange={(e) => setIcpId(e.target.value)}
               >
-                <option value="">None</option>
+                <NativeSelectOption value="">None</NativeSelectOption>
                 {icps.map((i) => (
-                  <option key={i.id} value={i.id}>
+                  <NativeSelectOption key={i.id} value={i.id}>
                     {i.name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
           )}
           <Field label="How many companies">
@@ -251,29 +256,27 @@ export function Searches() {
           )}
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Sort by">
-              <select
-                className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+              <NativeSelect
                 value={controls.sort}
                 onChange={(e) => setControls({ ...controls, sort: e.target.value })}
               >
-                <option value="score">Overall score</option>
-                <option value="fit">Fit score</option>
-                <option value="timing">Timing score</option>
-              </select>
+                <NativeSelectOption value="score">Overall score</NativeSelectOption>
+                <NativeSelectOption value="fit">Fit score</NativeSelectOption>
+                <NativeSelectOption value="timing">Timing score</NativeSelectOption>
+              </NativeSelect>
             </Field>
             <Field label="Signal type">
-              <select
-                className="h-10 rounded-field border border-line bg-surface px-3 text-sm"
+              <NativeSelect
                 value={controls.signalType}
                 onChange={(e) => setControls({ ...controls, signalType: e.target.value })}
               >
-                <option value="">Any</option>
+                <NativeSelectOption value="">Any</NativeSelectOption>
                 {Object.entries(SIGNAL_TYPES).map(([value, label]) => (
-                  <option key={value} value={value}>
+                  <NativeSelectOption key={value} value={value}>
                     {label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             {(["location", "size", "stage"] as const).map((key) => (
               <Field key={key} label={key[0].toUpperCase() + key.slice(1)}>
@@ -285,15 +288,28 @@ export function Searches() {
               </Field>
             ))}
           </div>
+          <a
+            href={`/api/v1/searches/${search.id}/export.csv`}
+            download
+            className="self-start text-sm font-medium underline"
+          >
+            Export CSV
+          </a>
           <ul className="flex flex-col gap-3">
             {search.matches.map((m) => (
               <li key={m.id}>
                 <Card>
                   <div className="flex items-center gap-3">
-                    <span className="font-medium">{m.name ?? m.domain}</span>
+                    {onOpenCompany ? (
+                      <Button variant="link" className="h-auto p-0 font-medium text-foreground" onClick={() => onOpenCompany(m.company_id)}>
+                        {m.name ?? m.domain}
+                      </Button>
+                    ) : (
+                      <span className="font-medium">{m.name ?? m.domain}</span>
+                    )}
                     {m.name && <span className="text-sm text-ink-soft">{m.domain}</span>}
-                    <Badge>{STATUS_LABELS[m.status]}</Badge>
-                    {m.low_data && m.status === "done" && <Badge>low data</Badge>}
+                    <Badge variant="secondary">{STATUS_LABELS[m.status]}</Badge>
+                    {m.low_data && m.status === "done" && <Badge variant="secondary">low data</Badge>}
                     {m.score !== null && (
                       <span className="ml-auto text-sm">
                         <strong>Score {m.score}</strong>
