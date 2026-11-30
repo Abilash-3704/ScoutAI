@@ -1,7 +1,8 @@
 """Scout's MCP server: Streamable HTTP on the API process, authenticated by a personal API token.
 
-Tools call `UserServices` in-process (never the REST API). Only read-only tools exist: nothing
-here can approve a Draft, mark an Account contacted or sync to a CRM, so Approval stays in the app.
+Tools call `UserServices` in-process (never the REST API). Reads plus three narrow writes exist
+(draft_email saves a pending Draft, add_to_watchlist, export_accounts): nothing here can approve a
+Draft, mark an Account contacted or sync to a CRM, so Approval stays in the app.
 The bearer token is checked by `BearerAuth` before MCP sees the request; the authenticated user's
 services travel to the tool through a context variable (the server runs stateless, so every
 request is handled in the context that set it)."""
@@ -25,7 +26,9 @@ _services: ContextVar[UserServices] = ContextVar("scout_mcp_services")
 INSTRUCTIONS = (
     "Scout researches companies for sales outreach. Every Fact and Signal carries a source URL and "
     "an exact evidence quote. Start with search_accounts to find companies, then get_account or "
-    "list_signals for detail. These tools are read-only; approving and sending happen in the Scout app."
+    "list_signals for detail. draft_email saves a pending Draft, add_to_watchlist watches an Account and "
+    "export_accounts returns CSV. You cannot approve Drafts, mark Accounts contacted or sync to a CRM: "
+    "the user does that in the Scout app."
 )
 
 
@@ -95,6 +98,66 @@ def build_mcp_server() -> MCPServer:
         except ServiceError as e:
             raise ToolError(str(e)) from None
 
+    @mcp.tool()
+    async def draft_email(
+        company: Annotated[
+            str, Field(description="A company_id (e.g. '12') or domain (e.g. 'acme.com') from search_accounts.")
+        ],
+        contact_role: Annotated[
+            str, Field(description="Who the email is for, as a role, e.g. 'CFO' or 'Head of People'. get_account lists suggested roles.")
+        ],
+        tone: Annotated[
+            str | None, Field(description="Optional: friendly, formal, short or direct. Omit for polite and professional.")
+        ] = None,
+    ) -> str:
+        """Write a first outreach email for one Account, using only its verified Facts and the user's
+        seller profile, then claim-check it. The Draft is saved as PENDING in the Scout app's Drafts
+        queue; you cannot approve or send it, the user does that in the app. Returns the Draft with
+        its subject, body, claim_check (status passed or flagged, and each claim's Fact) and the
+        Facts it cites. Each call saves a new Draft."""
+        try:
+            return _json(await _services.get().draft_email(company, contact_role, tone))
+        except ServiceError as e:
+            raise ToolError(str(e)) from None
+
+    @mcp.tool()
+    async def add_to_watchlist(
+        company: Annotated[
+            str, Field(description="A company_id or domain from search_accounts.")
+        ],
+        watchlist_id: Annotated[
+            int | None, Field(description="Which watchlist (its id, as shown in the Scout app); omit for the default one.")
+        ] = None,
+    ) -> str:
+        """Watch an Account so Scout alerts the user when new Signals appear for it. Adds it to the
+        given watchlist, or to the default one if watchlist_id is omitted. Safe to repeat: returns
+        added=false when it was already there. It only adds; it never removes or changes anything else."""
+        try:
+            return _json(await _services.get().add_to_watchlist(company, watchlist_id))
+        except ServiceError as e:
+            raise ToolError(str(e)) from None
+
+    @mcp.tool()
+    async def export_accounts(
+        query: Annotated[
+            str | None, Field(description="Only companies whose name or domain contains this text.")
+        ] = None,
+        status: Annotated[
+            str | None, Field(description="Only Accounts in this status: new, reviewing, approved, contacted or dismissed.")
+        ] = None,
+        search_id: Annotated[
+            int | None, Field(description="Only companies found by this Search (its id, as shown in the Scout app).")
+        ] = None,
+    ) -> str:
+        """Export the user's Accounts as CSV text (company, domain, account_status, score, then one
+        row per approved Draft with contact_role, kind, subject, body and version). Returns the CSV
+        itself, ready to save as a .csv file. Read-only; pending Drafts are not included until the
+        user approves them in the app."""
+        try:
+            return await _services.get().export_accounts(query, status, search_id)
+        except ServiceError as e:
+            raise ToolError(str(e)) from None
+
     return mcp
 
 
@@ -123,7 +186,7 @@ class BearerAuth:
             )
             return await response(scope, receive, send)
         state = self.app.state
-        reset = _services.set(UserServices(state.db, state.settings, state.deps.clock, user))
+        reset = _services.set(UserServices(state.db, state.settings, state.deps.clock, user, self.app))
         try:
             await self.inner(scope, receive, send)
         finally:
