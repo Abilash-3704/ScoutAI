@@ -7,6 +7,7 @@ The bearer token is checked by `BearerAuth` before MCP sees the request; the aut
 services travel to the tool through a context variable (the server runs stateless, so every
 request is handled in the context that set it)."""
 
+import functools
 import json
 from contextvars import ContextVar
 from typing import Annotated
@@ -26,7 +27,7 @@ _services: ContextVar[UserServices] = ContextVar("scout_mcp_services")
 INSTRUCTIONS = (
     "Scout researches companies for sales outreach. Every Fact and Signal carries a source URL and "
     "an exact evidence quote. Start with search_accounts to find companies, then get_account or "
-    "list_signals for detail. draft_email saves a pending Draft, add_to_watchlist watches an Account and "
+    "list_signals for detail. draft_email saves a pending Draft, add_to_watchlist watches a Company and "
     "export_accounts returns CSV. You cannot approve Drafts, mark Accounts contacted or sync to a CRM: "
     "the user does that in the Scout app."
 )
@@ -36,10 +37,24 @@ def _json(value) -> str:
     return json.dumps(value, default=str)
 
 
+def _tool_errors(tool):
+    """A ServiceError (a problem the agent can correct) becomes a tool error with its message."""
+
+    @functools.wraps(tool)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await tool(*args, **kwargs)
+        except ServiceError as e:
+            raise ToolError(str(e)) from None
+
+    return wrapper
+
+
 def build_mcp_server() -> MCPServer:
     mcp = MCPServer("Scout", instructions=INSTRUCTIONS)
 
     @mcp.tool()
+    @_tool_errors
     async def search_accounts(
         query: Annotated[
             str | None, Field(description="Text to look for in the company name or domain, e.g. 'payroll' or 'acme.com'.")
@@ -57,12 +72,10 @@ def build_mcp_server() -> MCPServer:
         first. Returns each company's company_id, domain, name, status and fit/timing/overall scores
         with a plain-language explanation. Call this first to get a company_id or domain for
         get_account and list_signals. Only shows the token owner's own companies."""
-        try:
-            return _json(await _services.get().search_accounts(query, status, search_id, limit))
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return _json(await _services.get().search_accounts(query, status, search_id, limit))
 
     @mcp.tool()
+    @_tool_errors
     async def get_account(
         company: Annotated[
             str, Field(description="A company_id (e.g. '12') or domain (e.g. 'acme.com') from search_accounts.")
@@ -72,12 +85,10 @@ def build_mcp_server() -> MCPServer:
         open roles, tech stack, suggested contact roles and the latest match score with its
         explanation. Every Fact and Signal includes its source_url and the exact evidence quote, so
         claims can be cited. Read-only; it never changes the Account."""
-        try:
-            return _json(await _services.get().get_account(company))
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return _json(await _services.get().get_account(company))
 
     @mcp.tool()
+    @_tool_errors
     async def list_signals(
         company: Annotated[
             str | None,
@@ -85,7 +96,15 @@ def build_mcp_server() -> MCPServer:
         ] = None,
         signal_type: Annotated[
             str | None,
-            Field(description="Only this type: funding, hiring, launch, leadership_change, expansion, partnership, tech_change or award_event."),
+            Field(description="Only this type: funding, hiring, launch, leadership_change, expansion, partnership, tech_change or award_event. Use types for several."),
+        ] = None,
+        types: Annotated[
+            list[str] | None,
+            Field(description="Only these types (any of them), e.g. ['funding', 'hiring']. Same names as signal_type."),
+        ] = None,
+        since: Annotated[
+            str | None,
+            Field(description="Only Signals dated on or after this day, as YYYY-MM-DD, e.g. '2026-01-01'."),
         ] = None,
         limit: Annotated[int, Field(description="Maximum number of Signals, 1 to 100.")] = 50,
     ) -> str:
@@ -93,12 +112,10 @@ def build_mcp_server() -> MCPServer:
         Each has a date, summary, strength, recency (recent or stale), source_url and the exact
         evidence quote. Only verified Signals are returned. Use it to find which accounts have
         something new to talk about."""
-        try:
-            return _json(await _services.get().list_signals(company, signal_type, limit))
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return _json(await _services.get().list_signals(company, signal_type, limit, types, since))
 
     @mcp.tool()
+    @_tool_errors
     async def draft_email(
         company: Annotated[
             str, Field(description="A company_id (e.g. '12') or domain (e.g. 'acme.com') from search_accounts.")
@@ -115,12 +132,10 @@ def build_mcp_server() -> MCPServer:
         queue; you cannot approve or send it, the user does that in the app. Returns the Draft with
         its subject, body, claim_check (status passed or flagged, and each claim's Fact) and the
         Facts it cites. Each call saves a new Draft."""
-        try:
-            return _json(await _services.get().draft_email(company, contact_role, tone))
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return _json(await _services.get().draft_email(company, contact_role, tone))
 
     @mcp.tool()
+    @_tool_errors
     async def add_to_watchlist(
         company: Annotated[
             str, Field(description="A company_id or domain from search_accounts.")
@@ -129,15 +144,15 @@ def build_mcp_server() -> MCPServer:
             int | None, Field(description="Which watchlist (its id, as shown in the Scout app); omit for the default one.")
         ] = None,
     ) -> str:
-        """Watch an Account so Scout alerts the user when new Signals appear for it. Adds it to the
+        """Watch a Company so Scout emails the user when new Signals appear for it. The Company must
+        be one the user knows: one of their Accounts or a company found by one of their Searches
+        (search_accounts lists them). It does not create an Account or change one. Adds it to the
         given watchlist, or to the default one if watchlist_id is omitted. Safe to repeat: returns
         added=false when it was already there. It only adds; it never removes or changes anything else."""
-        try:
-            return _json(await _services.get().add_to_watchlist(company, watchlist_id))
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return _json(await _services.get().add_to_watchlist(company, watchlist_id))
 
     @mcp.tool()
+    @_tool_errors
     async def export_accounts(
         query: Annotated[
             str | None, Field(description="Only companies whose name or domain contains this text.")
@@ -153,10 +168,7 @@ def build_mcp_server() -> MCPServer:
         row per approved Draft with contact_role, kind, subject, body and version). Returns the CSV
         itself, ready to save as a .csv file. Read-only; pending Drafts are not included until the
         user approves them in the app."""
-        try:
-            return await _services.get().export_accounts(query, status, search_id)
-        except ServiceError as e:
-            raise ToolError(str(e)) from None
+        return await _services.get().export_accounts(query, status, search_id)
 
     return mcp
 
