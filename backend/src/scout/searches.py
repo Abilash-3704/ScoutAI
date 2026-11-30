@@ -302,15 +302,7 @@ async def _research_match(app, match_id: int, domain: str, gate: asyncio.Semapho
     async with gate:
         try:
             await _set_match(app, match_id, "researching")
-            async with app.state.db() as db:
-                company = await db.scalar(select(Company).where(Company.domain == domain))
-                fresh_after = deps.clock.now() - timedelta(days=settings.page_cache_days)
-                reusable = (
-                    company.last_researched_at is not None
-                    and company.last_researched_at >= fresh_after
-                )
-            if not reusable:
-                await research_company(app, domain)
+            await research_company(app, domain)  # reuses research inside the reuse window
             async with app.state.db() as db:
                 match = await db.get(Match, match_id)
                 search = await db.get(Search, match.search_id)
