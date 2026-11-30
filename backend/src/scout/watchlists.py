@@ -8,15 +8,17 @@ one user.
 A Signal the user has already seen never alerts again. Facts are rebuilt on every re-research, so
 Signals are matched by a stable key (see `signal_key`), not by id."""
 
+import hashlib
 from datetime import date, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
-from scout.companies import Company, normalize_domain
+from scout.companies import Company
 from scout.db import Base
 from scout.facts import Fact
+from scout.known import find_known_company
 from scout.signals import Signal
 
 DEFAULT_WATCHLIST = "Watchlist"
@@ -51,7 +53,7 @@ class SeenSignal(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
-    key: Mapped[str] = mapped_column(String(2500))
+    key: Mapped[str] = mapped_column(String(64))  # sha256 hex of the Signal's identity
 
 
 class SignalAlert(Base):
@@ -91,14 +93,18 @@ class InvalidName(WatchlistError):
 
 
 def signal_key(signal_type: str, occurred_on: date, summary: str, source_url: str) -> str:
-    """What makes a Signal "the same one" across re-researches. Hiring and tech-change Signals are
-    dated the day they were noticed, so the date can't identify them: hiring is one Signal per
-    jobs page, tech change is identified by what was adopted."""
+    """What makes a Signal "the same one" across re-researches, as a fixed-size digest (summaries
+    and URLs are unbounded, a unique index is not). Hiring and tech-change Signals are dated the
+    day they were noticed, so the date can't identify them: hiring is one Signal per jobs page,
+    tech change is identified by what was adopted. Any other Signal is its type and date: Signals
+    of one type reported within days of each other are one event (see `store_signals`)."""
     if signal_type == "hiring":
-        return f"hiring|{source_url}"
-    if signal_type == "tech_change":
-        return f"tech_change|{summary.strip().lower()}"
-    return f"{signal_type}|{occurred_on.isoformat()}"
+        identity = f"hiring|{source_url}"
+    elif signal_type == "tech_change":
+        identity = f"tech_change|{summary.strip().lower()}"
+    else:
+        identity = f"{signal_type}|{occurred_on.isoformat()}"
+    return hashlib.sha256(identity.encode()).hexdigest()
 
 
 async def current_signals(db, company_id: int) -> list[tuple[str, Signal, Fact]]:
@@ -200,14 +206,12 @@ def watchlist_json(watchlist: Watchlist, items: list[dict] | None = None) -> dic
     return {"id": watchlist.id, "name": watchlist.name, "items": items or []}
 
 
-async def find_company(db, *, company_id: int | None = None, domain: str | None = None) -> Company:
-    company = None
-    if company_id is not None:
-        company = await db.get(Company, company_id)
-    elif domain is not None:
-        normalized = normalize_domain(domain)
-        if normalized:
-            company = await db.scalar(select(Company).where(Company.domain == normalized))
+async def find_company(
+    db, user_id: int, *, company_id: int | None = None, domain: str | None = None
+) -> Company:
+    """A Company the user knows (see `scout.known`), by id or domain."""
+    ref = company_id if company_id is not None else domain
+    company = None if ref is None else await find_known_company(db, user_id, ref)
     if company is None:
         raise CompanyNotFound("Company not found. Research it first, then add it to a watchlist")
     return company
@@ -225,7 +229,7 @@ async def add_company(
     """Put a researched Company on a watchlist (the user's default one when `watchlist_id` is
     None). Returns the item and whether it was newly added. The Company's Signals as of now
     count as seen: only Signals that appear later alert."""
-    company = await find_company(db, company_id=company_id, domain=domain)
+    company = await find_company(db, user_id, company_id=company_id, domain=domain)
     if watchlist_id is None:
         watchlist = await db.scalar(
             select(Watchlist).where(Watchlist.user_id == user_id, Watchlist.name == DEFAULT_WATCHLIST)

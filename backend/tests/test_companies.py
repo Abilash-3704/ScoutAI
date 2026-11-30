@@ -385,7 +385,14 @@ async def test_research_inside_the_reuse_window_is_reused_and_outside_it_is_refe
     d = new_domain()
     home = f"https://{d}/"
     fakes.fetcher.pages[home] = HOME_TEXT
-    fakes.llm.responses.extend([llm_answer(), llm_answer()])
+    rich = llm_answer(
+        facts=[
+            fact("founding_year", "2015", home, "Founded in 2015 in Berlin"),
+            fact("location", "Berlin", home, "Founded in 2015 in Berlin"),
+            fact("description", "Payroll", home, "Acme builds payroll software for small teams."),
+        ]
+    )
+    fakes.llm.responses.extend([rich, rich])
 
     await research(client, d)
     fakes.clock.set(fakes.clock.now() + timedelta(days=6, hours=23))
@@ -446,6 +453,31 @@ async def test_dig_deeper_fetches_fresh_extra_pages_and_shows_new_facts(client, 
     assert response.status_code == 200
     assert fakes.fetcher.calls.count(home) == 2  # fresh, inside the reuse window
     assert {f["kind"] for f in response.json()["facts"]} == {"founding_year", "size_estimate"}
+
+
+async def test_a_thin_first_research_is_not_locked_in_for_the_reuse_window(client, fakes):
+    await signup(client)
+    d = new_domain()
+    await research(client, d)  # every page fails: nothing found, so low data
+    assert fakes.fetcher.calls.count(f"https://{d}/") == 1
+
+    fakes.fetcher.pages[f"https://{d}/"] = HOME_TEXT  # the site is back
+    fakes.llm.responses.append(llm_answer())
+    again = (await research(client, d)).json()  # seconds later, well inside the 7 day window
+
+    assert fakes.fetcher.calls.count(f"https://{d}/") == 2
+    assert len(again["pages"]) == 1
+
+
+async def test_dig_deeper_only_works_on_companies_the_user_has_met(client, fakes):
+    await signup(client)
+    d = new_domain()
+    company = (await research(client, d)).json()  # researching it makes it the user's
+    assert (await client.post(f"/api/v1/companies/{company['id']}/dig-deeper")).status_code == 200
+
+    await client.post("/api/v1/auth/logout")
+    await signup(client)
+    assert (await client.post(f"/api/v1/companies/{company['id']}/dig-deeper")).status_code == 404
 
 
 async def research_with(client, fakes, domain, answer):

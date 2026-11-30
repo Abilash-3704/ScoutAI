@@ -172,8 +172,10 @@ def _render_digest(base_url: str, sections: list[dict]) -> tuple[str, str, str]:
 
 
 async def send_digests(app, user_id: int | None = None) -> int:
-    """Email each user their undelivered alerts, one digest per user. An alert is marked
-    delivered only after its email was accepted, so a failed send is retried next time."""
+    """Email each user their undelivered alerts, one digest per user. The alerts are locked while
+    the email goes out (`FOR UPDATE SKIP LOCKED`): a concurrent caller (a manual refresh and the
+    scheduler) skips them instead of sending them twice. An alert is marked delivered only after
+    its email was accepted; a failed send, or a crash, releases the lock and it is retried."""
     deps = app.state.deps
     sent = 0
     async with app.state.db() as db:
@@ -181,14 +183,18 @@ async def send_digests(app, user_id: int | None = None) -> int:
         if user_id is not None:
             query = query.where(SignalAlert.user_id == user_id)
         for uid in (await db.scalars(query.order_by(SignalAlert.user_id))).all():
-            user = await db.get(User, uid)
             alerts = (
                 await db.scalars(
                     select(SignalAlert)
                     .where(SignalAlert.user_id == uid, SignalAlert.digested_at.is_(None))
                     .order_by(SignalAlert.company_id, SignalAlert.id)
+                    .with_for_update(skip_locked=True)
                 )
             ).all()
+            if not alerts:  # another sender has them (or just delivered them)
+                await db.rollback()
+                continue
+            user = await db.get(User, uid)
             sections: list[dict] = []
             for alert in alerts:
                 if not sections or sections[-1]["company_id"] != alert.company_id:
@@ -208,6 +214,7 @@ async def send_digests(app, user_id: int | None = None) -> int:
                 await deps.mailer.send(user.email, subject, text, page)
             except Exception:
                 log.exception("digest for user %s could not be sent", uid)
+                await db.rollback()  # releases the lock; the alerts stay undelivered
                 continue
             now = deps.clock.now()
             for alert in alerts:
@@ -255,8 +262,26 @@ async def run_due(app) -> bool:
                 return False
         else:
             return False
-    await run_watchlist_job(app)
+    try:
+        await run_watchlist_job(app)
+    except BaseException:
+        await _release_claim(app, now, last)  # retry at the next tick, not a week from now
+        raise
     return True
+
+
+async def _release_claim(app, claimed_at, previous) -> None:
+    """Undo `run_due`'s claim after a failed run, unless someone claimed a later run meanwhile."""
+    async with app.state.db() as db:
+        where = (
+            _scheduler_runs.c.name == SCHEDULER_JOB,
+            _scheduler_runs.c.last_run_at == claimed_at,
+        )
+        if previous is None:
+            await db.execute(_scheduler_runs.delete().where(*where))
+        else:
+            await db.execute(update(_scheduler_runs).where(*where).values(last_run_at=previous))
+        await db.commit()
 
 
 async def refresh_watchlists_job(ctx: dict[str, Any], user_id: int) -> None:

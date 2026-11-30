@@ -49,6 +49,17 @@ def test_hiring_and_tech_signals_are_not_new_just_because_a_new_day_dated_them()
     assert signal_key("funding", monday, "Series A", "u") != signal_key("funding", friday, "Series A", "u")
 
 
+def test_a_signal_key_is_always_short_however_long_the_summary_is():
+    day = date(2026, 1, 5)
+    long_summary = "Started using " + "x" * 5000
+    for kind in ("hiring", "tech_change", "funding"):
+        key = signal_key(kind, day, long_summary, "https://j/" + "p" * 1900)
+        assert len(key) == 64
+    assert signal_key("tech_change", day, long_summary, "u") != signal_key(
+        "tech_change", day, long_summary + "y", "u"
+    )
+
+
 async def test_smtp_mailer_sends_a_multipart_message_with_the_configured_server(monkeypatch):
     sent = {}
 
