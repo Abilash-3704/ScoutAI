@@ -249,7 +249,7 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
       {search && (
         <div className="flex flex-col gap-4">
           {search.status === "running" && (
-            <p className="text-sm text-ink-soft">Searching and researching...</p>
+            <p className="text-sm text-ink-soft">Searching and researching…</p>
           )}
           {filtersSummary(search.filters) && (
             <p className="text-sm text-ink-soft">Scout understood: {filtersSummary(search.filters)}</p>
@@ -313,10 +313,8 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
                     {m.score !== null && (
                       <span className="ml-auto text-sm">
                         <strong>Score {m.score}</strong>
-                        <span className="text-ink-soft">
-                          {" "}
-                          · Fit {m.fit_score} · Timing {m.timing_score}
-                        </span>
+                        <span className="ml-3 text-ink-soft">Fit {m.fit_score}</span>
+<span className="ml-3 text-ink-soft">Timing {m.timing_score}</span>
                       </span>
                     )}
                   </div>

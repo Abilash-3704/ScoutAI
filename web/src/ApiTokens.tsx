@@ -54,7 +54,7 @@ export function ApiTokens() {
 
   return (
     <Card>
-      <h3 className="mb-2 text-base font-bold">API tokens for agents (MCP)</h3>
+      <h3 className="mb-2 text-xl">API tokens for agents (MCP)</h3>
       <p className="mb-2 text-sm text-ink-soft">
         Connect Claude or another agent to Scout. Add an MCP server of type &quot;Streamable HTTP&quot; with this
         URL and the header <code>Authorization: Bearer &lt;token&gt;</code>. The agent can read your Accounts and
@@ -65,7 +65,7 @@ export function ApiTokens() {
       </p>
       {secret && (
         <div className="mb-3 rounded border border-line p-3 text-sm">
-          <p className="mb-1 font-bold">Copy this token now. It will not be shown again.</p>
+          <p className="mb-1 font-medium">Copy this token now. It will not be shown again.</p>
           <code className="break-all">{secret}</code>
           <div className="mt-2">
             <Button variant="outline" onClick={() => setSecret(null)}>
@@ -78,7 +78,7 @@ export function ApiTokens() {
         {tokens.map((t) => (
           <li key={t.id} className="flex items-center justify-between py-1">
             <span>
-              <span className="font-bold">{t.name}</span> <code>{t.prefix}…</code>{" "}
+              <span className="font-medium">{t.name}</span> <code>{t.prefix}…</code>{" "}
               <span className="text-ink-soft">
                 created {day(t.created_at)}, {t.last_used_at ? `last used ${day(t.last_used_at)}` : "never used"}
               </span>

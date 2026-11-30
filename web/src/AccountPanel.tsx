@@ -115,7 +115,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
   return (
     <Card>
       <div className="mb-1 flex items-center gap-2">
-        <h3 className="text-base font-bold">Your progress</h3>
+        <h3 className="text-xl">Your progress</h3>
         <Badge variant="secondary">{label(account.status)}</Badge>
       </div>
       <p className="mb-4 text-sm text-ink-soft">Only you can see this. It tracks where you are with this company.</p>
@@ -123,7 +123,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
       {dismissed ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-line bg-warm p-3">
           <div className="text-sm">
-            <p className="font-bold">You dismissed this company</p>
+            <p className="font-medium">You dismissed this company</p>
             <p className="text-ink-soft">
               {account.dismissal_reason ? REASON_LABELS[account.dismissal_reason] ?? label(account.dismissal_reason) : "No reason given"}
               {account.dismissal_note ? `: ${account.dismissal_note}` : ""}. It will not appear in future searches.
@@ -152,7 +152,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
                     className={
                       "w-full rounded-field border px-2 py-2 text-sm transition-colors " +
                       (active
-                        ? "border-ink bg-ink font-bold text-white"
+                        ? "border-ink bg-ink font-medium text-paper-hi"
                         : done
                           ? "border-line bg-warm text-ink"
                           : "border-line bg-surface text-ink-soft") +
@@ -229,7 +229,7 @@ export function AccountPanel({ companyId }: { companyId: number }) {
         </div>
       </div>
 
-      <h4 className="mb-1 mt-5 text-sm font-bold">History</h4>
+      <h4 className="mb-1 mt-5 text-sm font-medium">History</h4>
       {account.activity.length === 0 ? (
         <p className="text-sm text-ink-soft">Nothing yet. Changes you make here are listed with their date.</p>
       ) : (

@@ -144,7 +144,7 @@ export function Watchlists({ onOpenCompany }: { onOpenCompany?: (companyId: numb
                 </form>
               ) : (
                 <>
-                  <h3 className="text-base font-bold">{w.name}</h3>
+                  <h3 className="text-xl">{w.name}</h3>
                   <div className="flex gap-1">
                     <Button variant="ghost" className="h-8" onClick={() => setRenaming({ id: w.id, name: w.name })}>
                       Rename {w.name}

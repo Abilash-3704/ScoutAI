@@ -74,7 +74,7 @@ function FactRow({ fact }: { fact: Fact }) {
   return (
     <li className="border-b border-line py-3 last:border-b-0">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">
+        <span className="text-sm text-ink-soft">
           {KIND_LABELS[fact.kind] ?? fact.kind}
         </span>
         {fact.state === "unverified" && <Badge variant="secondary">unverified</Badge>}
@@ -114,7 +114,7 @@ function SignalRow({ signal }: { signal: Signal }) {
     <li className="border-b border-line py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-ink-soft">{signal.occurred_on}</span>
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">
+        <span className="text-sm text-ink-soft">
           {SIGNAL_LABELS[signal.type] ?? signal.type}
         </span>
         <Badge variant="secondary">{signal.strength}</Badge>
@@ -268,17 +268,15 @@ export function Companies({ openId }: { openId?: number }) {
           </div>
           {company.latest_match && (
             <Card>
-              <h3 className="mb-1 text-base font-bold">Most recent match</h3>
+              <h3 className="mb-1 text-xl">Most recent match</h3>
               <p className="text-sm text-ink-soft">
                 From the search "{company.latest_match.query}"
                 {company.latest_match.icp_name && ` using ICP ${company.latest_match.icp_name}`}
               </p>
               <p className="mt-2 text-sm">
                 <strong>Score {company.latest_match.score}</strong>
-                <span className="text-ink-soft">
-                  {" "}
-                  · Fit {company.latest_match.fit_score} · Timing {company.latest_match.timing_score}
-                </span>
+                <span className="ml-3 text-ink-soft">Fit {company.latest_match.fit_score}</span>
+<span className="ml-3 text-ink-soft">Timing {company.latest_match.timing_score}</span>
               </p>
               <p className="mt-1 text-sm text-ink-soft">{company.latest_match.explanation}</p>
             </Card>
@@ -287,7 +285,7 @@ export function Companies({ openId }: { openId?: number }) {
           <DraftPanel key={company.id} companyId={company.id} />
           <Card>
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-base font-bold">Profile</h3>
+              <h3 className="text-xl">Profile</h3>
               <Label className="gap-2 font-normal text-ink-soft">
                 <Checkbox checked={showUnverified} onCheckedChange={(c) => toggleUnverified(c === true)} />
                 Show unverified ({company.unverified_count})
@@ -304,7 +302,7 @@ export function Companies({ openId }: { openId?: number }) {
             )}
           </Card>
           <Card>
-            <h3 className="mb-2 text-base font-bold">Signals</h3>
+            <h3 className="mb-2 text-xl">Signals</h3>
             {company.signals.length === 0 ? (
               <p className="text-sm text-ink-soft">No verified signals yet.</p>
             ) : (
@@ -317,7 +315,7 @@ export function Companies({ openId }: { openId?: number }) {
           </Card>
           {company.open_roles.length > 0 && (
             <Card>
-              <h3 className="mb-2 text-base font-bold">Hiring</h3>
+              <h3 className="mb-2 text-xl">Hiring</h3>
               <ul>
                 {company.open_roles.map((r) => (
                   <OpenRoleRow key={r.id} role={r} />
@@ -331,7 +329,7 @@ export function Companies({ openId }: { openId?: number }) {
           )}
           {company.tech_stack.length > 0 && (
             <Card>
-              <h3 className="mb-2 text-base font-bold">Tech stack</h3>
+              <h3 className="mb-2 text-xl">Tech stack</h3>
               <ul>
                 {company.tech_stack.map((t) => (
                   <TechRow key={t.id} tech={t} />
@@ -341,7 +339,7 @@ export function Companies({ openId }: { openId?: number }) {
           )}
           {company.suggested_contacts.length > 0 && (
             <Card>
-              <h3 className="mb-2 text-base font-bold">Suggested contacts</h3>
+              <h3 className="mb-2 text-xl">Suggested contacts</h3>
               <ul className="flex flex-col gap-2 text-sm">
                 {company.suggested_contacts.map((c, i) => (
                   <li key={i} className="flex items-center gap-2">

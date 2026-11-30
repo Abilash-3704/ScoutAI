@@ -94,7 +94,7 @@ export function Drafts() {
         </div>
       )}
       {drafts === null ? (
-        <p className="text-sm text-ink-soft">Loading...</p>
+        <p className="text-sm text-ink-soft">Loading…</p>
       ) : drafts.length === 0 ? (
         <p className="text-sm text-ink-soft">No {status} drafts.</p>
       ) : (

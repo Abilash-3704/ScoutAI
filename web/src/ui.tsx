@@ -27,8 +27,8 @@ export function Chip({
   return (
     <Label
       className={cn(
-        "inline-flex cursor-pointer items-center rounded-full border px-3.5 py-1.5 font-normal leading-normal transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink/30",
-        checked ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink",
+        "inline-flex cursor-pointer items-center rounded-[2px] border px-3.5 py-1.5 font-normal leading-normal transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink/30",
+        checked ? "border-ink bg-ink text-paper-hi" : "border-line bg-surface text-ink hover:border-ink",
       )}
     >
       <Checkbox className="sr-only" checked={checked} onCheckedChange={(c) => onChange(c === true)} />
@@ -39,8 +39,8 @@ export function Chip({
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex items-center justify-between border-b border-line pb-4">
-      <h1 className="text-2xl">{title}</h1>
+    <header className="mb-8 flex items-center justify-between border-b border-ink pb-4">
+      <h1 className="text-4xl leading-none">{title}</h1>
       {children}
     </header>
   );

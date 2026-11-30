@@ -15,7 +15,8 @@ const METRICS: { key: MetricName; label: string; hint: string }[] = [
 
 const percent = (value: number | null | undefined) => (value == null ? "n/a" : `${(value * 100).toFixed(1)}%`);
 const when = (iso: string) => new Date(iso).toLocaleString();
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string) =>
+  `${n} ${n === 1 ? word : word.endsWith("y") ? `${word.slice(0, -1)}ies` : `${word}s`}`;
 
 /** The Evaluation page: how well Scout's research does on the labelled test set, run by run. */
 export function Evaluation() {
@@ -41,9 +42,12 @@ export function Evaluation() {
         </p>
       ) : (
         <section aria-label="Latest run" className="mb-8">
-          <p className="mb-3 text-sm text-ink-soft">
-            {when(latest.created_at)} · {latest.model} · {latest.prompt_version} · {plural(latest.companies, "company")} ·{" "}
-            {latest.mode === "replay" ? "replayed from recorded model output" : "live model"}
+          <p className="mb-3 flex flex-wrap gap-x-4 text-sm text-ink-soft">
+            <span>{when(latest.created_at)}</span>
+            <span>{latest.model}</span>
+            <span>{latest.prompt_version}</span>
+            <span>{plural(latest.companies, "company")}</span>
+            <span>{latest.mode === "replay" ? "replayed from recorded model output" : "live model"}</span>
           </p>
           {latest.needs_live_run && (
             <p role="alert" className="mb-3 rounded border border-line p-2 text-sm">
@@ -62,7 +66,7 @@ export function Evaluation() {
             {METRICS.map(({ key, label, hint }) => (
               <Card key={key} className="flex flex-col gap-1">
                 <span className="text-sm text-ink-soft">{label}</span>
-                <span className="text-2xl font-bold tracking-tight-head">{percent(latest[key])}</span>
+                <span className="font-display text-3xl">{percent(latest[key])}</span>
                 <span className="text-xs text-ink-soft">{hint}</span>
               </Card>
             ))}

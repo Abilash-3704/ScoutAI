@@ -63,7 +63,7 @@ export function Settings() {
       <div className="mt-4 flex flex-col gap-6">
         {KINDS.map(({ kind, heading, hint, note }) => (
           <Card key={kind}>
-            <h3 className="mb-2 text-base font-bold">{heading}</h3>
+            <h3 className="mb-2 text-xl">{heading}</h3>
             {note && <p className="mb-2 text-sm text-ink-soft">{note}</p>}
             <ul className="mb-3 text-sm">
               {entries

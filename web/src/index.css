@@ -1,44 +1,15 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Studio (by request) · redesign: full
+ * nav: sidebar kept, on a proof ground · signature: the Account tracker with crop-marked sheets and orange construction rules · states: loading, empty, error, full
+ * axes: light/roman-serif/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, the Evaluation figures stay plain tabular numerals; no chart was invented */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./tokens.css";
+@import "./base.css" layer(base);
 
-@theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-ink: #1c1c1c;
-  --color-ink-soft: #5f5d5a;
-  --color-ink-faint: #9a9792;
-  --color-line: #e4e2de;
-  --color-surface: #ffffff;
-  --color-warm: #f4f1ec;
-  --color-warm-deep: #ebe7e0;
-  --color-danger: #c4352b;
-  --color-ok: #2f7d4f;
-  --radius-field: 3px;
-  --tracking-tight-head: -0.03em;
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* shadcn's semantic variables, mapped onto the Scout palette above. */
-:root {
-  --radius: 0.375rem;
-  --background: var(--color-surface);
-  --foreground: var(--color-ink);
-  --card: var(--color-surface);
-  --card-foreground: var(--color-ink);
-  --popover: var(--color-surface);
-  --popover-foreground: var(--color-ink);
-  --primary: var(--color-ink);
-  --primary-foreground: #ffffff;
-  --secondary: var(--color-warm);
-  --secondary-foreground: var(--color-ink-soft);
-  --muted: var(--color-warm);
-  --muted-foreground: var(--color-ink-soft);
-  --accent: var(--color-warm);
-  --accent-foreground: var(--color-ink);
-  --destructive: var(--color-danger);
-  --border: var(--color-line);
-  --input: var(--color-line);
-  --ring: var(--color-ink);
-}
-
+/* shadcn's semantic variables, mapped onto the Studio tokens. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -50,18 +21,35 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+}
+
+:root {
+  --radius: 3px;
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper-hi);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper-hi);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-accent);
+  --primary-foreground: var(--color-accent-ink);
+  --secondary: var(--color-paper-2);
+  --secondary-foreground: var(--color-ink-2);
+  --muted-foreground: var(--color-muted);
+  --destructive: var(--color-error);
+  --border: var(--color-rule);
+  --input: var(--color-muted);
+  --ring: var(--color-focus);
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 @layer base {
@@ -69,13 +57,56 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-surface font-sans text-ink antialiased;
+    @apply bg-background text-foreground antialiased;
   }
-  h1,
-  h2,
-  h3 {
-    @apply font-bold;
-    letter-spacing: var(--tracking-tight-head);
+  h1, h2, h3 {
+    @apply font-display;
   }
+  h1 { max-width: none; }
+  h2, h3 { max-width: none; }
+  ::placeholder { color: var(--color-muted); }
 }
 
+/* The proof ground: dot grid under grain, on the shell only, faded out before the content. */
+.proof {
+  background-image: var(--grain), radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.4px);
+  background-size: 160px 160px, 24px 24px;
+  mask-image: linear-gradient(to bottom, var(--color-ink) 55%, transparent);
+}
+.proof-solid {
+  background-color: var(--color-paper);
+  background-image: var(--grain), radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.4px);
+  background-size: 160px 160px, 24px 24px;
+}
+
+/* Crop marks: eight 1px ticks set off the corners of a printed piece. */
+.crop { position: relative; --l: 6px; --o: 6px; --m: var(--color-mark); }
+.crop::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--o));
+  pointer-events: none;
+  background:
+    linear-gradient(var(--m), var(--m)) 0 var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--m), var(--m)) var(--o) 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--m), var(--m)) 100% var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--m), var(--m)) calc(100% - var(--o)) 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--m), var(--m)) 0 calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    linear-gradient(var(--m), var(--m)) var(--o) 100% / 1px var(--l) no-repeat,
+    linear-gradient(var(--m), var(--m)) 100% calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    linear-gradient(var(--m), var(--m)) calc(100% - var(--o)) 100% / 1px var(--l) no-repeat;
+  opacity: 0.55;
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+.crop:hover::before, .crop:focus-within::before { opacity: 1; }
+
+/* A set: one ink rule opens it, hairlines between rows. */
+.set { border-top: var(--rule-hair) solid var(--color-ink); }
+.set > * { border-bottom: var(--rule-hair) solid var(--color-rule); }
+
+/* Orange construction rule, drawn once along its length. */
+.guide { height: var(--rule-hair); background: var(--color-accent); transform-origin: left; animation: guide-draw var(--dur-long) var(--ease-out) both; }
+@keyframes guide-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+a:hover { text-decoration-color: var(--color-accent); }
+button:active:not(:disabled) { transform: translateY(1px); }

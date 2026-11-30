@@ -329,7 +329,7 @@ function SequenceCard({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-line p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-bold">Sequence for {sequence.contact_role}</h4>
+        <h4 className="text-sm font-medium">Sequence for {sequence.contact_role}</h4>
         {pending && (
           <Button disabled={busy} onClick={approve}>
             Approve sequence
@@ -398,7 +398,7 @@ export function DraftPanel({ companyId }: { companyId: number }) {
 
   return (
     <Card>
-      <h3 className="mb-3 text-base font-bold">Outreach</h3>
+      <h3 className="mb-3 text-xl">Outreach</h3>
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <Field label="Contact role">
           <Input value={role} placeholder="e.g. CFO" onChange={(e) => setRole(e.target.value)} />

@@ -21,7 +21,7 @@ import { Field } from "./ui";
 type User = { id: number; email: string };
 
 function Wordmark() {
-  return <span className="text-xl font-bold tracking-tight-head">ScoutAI</span>;
+  return <span className="font-display text-2xl tracking-[var(--tracking-display)]">ScoutAI</span>;
 }
 
 /** Static, decorative mock of Scout's own ICP list, shown beside the auth form. */
@@ -34,10 +34,10 @@ function AppPreview() {
   return (
     <div
       aria-hidden="true"
-      className="ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-tl-2xl border-4 border-r-0 border-b-0 border-ink bg-surface shadow-2xl"
+      className="crop ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-[3px] bg-surface shadow-[var(--shadow-sheet)]"
     >
       <div className="w-40 shrink-0 border-r border-line p-4 text-sm">
-        <div className="mb-5 font-bold">ScoutAI</div>
+        <div className="mb-5 font-display text-lg">ScoutAI</div>
         <div className="mb-1 flex items-center gap-2 rounded-field px-2 py-1.5 text-ink-soft">
           <UserRound size={14} /> Profile
         </div>
@@ -46,19 +46,19 @@ function AppPreview() {
         </div>
       </div>
       <div className="flex-1 bg-surface p-5">
-        <div className="mb-4 text-base font-bold tracking-tight-head">Ideal customer profiles</div>
-        <div className="flex flex-col gap-3">
+        <div className="mb-4 font-display text-xl">Ideal customer profiles</div>
+        <div className="set flex flex-col">
           {rows.map((r) => (
-            <div key={r.name} className="rounded-md border border-line p-3 text-sm">
+            <div key={r.name} className="py-3 text-sm">
               <div className="mb-2 font-medium">{r.name}</div>
-              <div className="mb-2 flex h-1.5 overflow-hidden rounded-full bg-warm-deep">
+              <div className="mb-2 flex h-1.5 overflow-hidden rounded-[1px] bg-warm-deep">
                 <div className="bg-ink" style={{ width: `${r.fit}%` }} />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary">fit {r.fit}</Badge>
                 <Badge variant="secondary">timing {r.timing}</Badge>
                 {r.signals.map((s) => (
-                  <span key={s} className="rounded-full border border-line px-2 py-0.5 text-xs">
+                  <span key={s} className="rounded-[2px] border border-line px-2 py-0.5 text-xs">
                     {s}
                   </span>
                 ))}
@@ -97,7 +97,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
           <div className="mb-10 text-center">
             <Wordmark />
           </div>
-          <h1 className="mb-8 text-center text-4xl">{label}</h1>
+          <h1 className="mb-8 text-center text-5xl">{label}</h1>
           <form onSubmit={submit} className="flex flex-col gap-4">
             <Field label="Email">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -109,7 +109,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
               <Checkbox checked={rememberMe} onCheckedChange={(c) => setRememberMe(c === true)} />
               Remember me
             </Label>
-            <Button type="submit" className="h-12">
+            <Button type="submit" className="crop h-12">
               {label}
             </Button>
           </form>
@@ -122,10 +122,10 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
           </Button>
         </div>
       </div>
-      <div className="hidden items-center overflow-hidden bg-warm md:flex">
+      <div className="proof-solid hidden items-center overflow-hidden border-l border-line md:flex">
         <div className="w-full pl-12">
           <AppPreview />
-          <p className="mt-10 max-w-md text-xl font-bold tracking-tight-head">
+          <p className="mt-10 max-w-md font-display text-2xl leading-tight tracking-[var(--tracking-display)]">
             Find companies that match your ideal customer, with outreach that only uses facts it can prove.
           </p>
         </div>
@@ -197,19 +197,22 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
 
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5">
-        <div className="mb-6 px-3">
+      <aside className="relative flex w-60 shrink-0 flex-col border-r border-line bg-paper px-3 py-5">
+        <div aria-hidden="true" className="proof pointer-events-none absolute inset-0" />
+        <div className="relative mb-6 px-3">
           <Wordmark />
         </div>
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
+        <nav aria-label="Main" className="relative flex flex-col gap-0.5">
           {NAV.map(({ id, label, icon: Icon }) => (
             <Button
               key={id}
               variant="ghost"
               aria-current={section === id ? "page" : undefined}
               onClick={() => setSection(id)}
-              className={`h-auto justify-start gap-2.5 rounded-field px-3 py-2 ${
-                section === id ? "bg-warm font-medium text-ink" : "text-ink-soft hover:bg-warm/60 hover:text-ink"
+              className={`h-auto justify-start gap-2.5 rounded-[2px] border-transparent border-l-2 px-3 py-2 ${
+                section === id
+                  ? "border-l-accent bg-paper-hi font-medium text-ink"
+                  : "text-ink-soft hover:bg-paper-hi/70 hover:text-ink"
               }`}
             >
               <Icon size={16} strokeWidth={1.75} />
@@ -217,7 +220,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
             </Button>
           ))}
         </nav>
-        <div className="mt-auto flex flex-col gap-3 px-3">
+        <div className="relative mt-auto flex flex-col gap-3 px-3">
           <p className="truncate text-xs text-ink-soft" title={user.email}>
             {user.email}
           </p>
@@ -226,7 +229,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-10 py-8">
+      <main className="min-w-0 flex-1 bg-paper px-10 py-8">
         <div className="max-w-3xl">{pages[section]}</div>
       </main>
     </div>
@@ -246,7 +249,7 @@ function AppShell() {
       .catch(() => setUser(null));
   }, []);
 
-  if (user === undefined) return <main className="p-8 text-ink-soft">Loading...</main>;
+  if (user === undefined) return <main className="p-8 text-ink-soft">Loading…</main>;
   if (user === null) return <Login onAuthenticated={setUser} />;
   return <Home user={user} onUnauthorized={loggedOut} />;
 }
