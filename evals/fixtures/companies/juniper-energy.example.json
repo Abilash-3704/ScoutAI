@@ -1,0 +1,137 @@
+{
+  "domain": "juniper-energy.example",
+  "pages": {
+    "https://juniper-energy.example/": "Juniper Energy builds heat pump installation for homeowners. Our flagship product, Juniper Core, replaces spreadsheets and manual follow-ups.",
+    "https://juniper-energy.example/about": "About Juniper Energy. Juniper Energy was founded in 2016 in Edinburgh. We are headquartered in Edinburgh with a team of 75 people.",
+    "https://juniper-energy.example/blog": "Juniper Energy announced a $22M Series B round led by Thistle Capital on 2025-04-08. Juniper Energy launched a one day install package on 2025-08-05."
+  },
+  "recorded_extraction": {
+    "name": "Juniper Energy",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Heat pump installation for homeowners",
+        "source_url": "https://juniper-energy.example/",
+        "evidence": "Juniper Energy builds heat pump installation for homeowners"
+      },
+      {
+        "kind": "products",
+        "value": "Juniper Core",
+        "source_url": "https://juniper-energy.example/",
+        "evidence": "Our flagship product, Juniper Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2016",
+        "source_url": "https://juniper-energy.example/about",
+        "evidence": "founded in 2016 in Edinburgh"
+      },
+      {
+        "kind": "location",
+        "value": "Edinburgh",
+        "source_url": "https://juniper-energy.example/about",
+        "evidence": "headquartered in Edinburgh"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 75 people",
+        "source_url": "https://juniper-energy.example/about",
+        "evidence": "a team of 75 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $22M",
+        "date": "2025-04-08",
+        "source_url": "https://juniper-energy.example/blog",
+        "evidence": "Juniper Energy announced a $22M Series B round led by Thistle Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a one day install package",
+        "date": "2025-08-05",
+        "source_url": "https://juniper-energy.example/blog",
+        "evidence": "Juniper Energy launched a one day install package"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Juniper Energy builds heat pump installation for homeowners",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Juniper Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2016 in Edinburgh",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Edinburgh",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 75 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Juniper Energy announced a $22M Series B round led by Thistle Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Juniper Energy launched a one day install package",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Juniper Energy announced a $22M Series B round led by Thistle Capital",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Juniper Energy launched a one day install package",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Juniper Energy builds heat pump installation and was founded in 2016. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds heat pump installation",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Heat pump installation for homeowners"
+        }
+      },
+      {
+        "text": "founded in 2016",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2016"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "domain": "lumen-ledger.example",
+  "pages": {
+    "https://lumen-ledger.example/": "Lumen Ledger builds bookkeeping automation for small agencies. Our flagship product, Lumen Core, replaces spreadsheets and manual follow-ups.",
+    "https://lumen-ledger.example/about": "About Lumen Ledger. Lumen Ledger was founded in 2019 in Lisbon. We are headquartered in Lisbon with a team of 22 people.",
+    "https://lumen-ledger.example/blog": "Lumen Ledger announced a $4M seed round led by Atlantic Seed Fund on 2025-09-02. Lumen Ledger launched bank feed sync on 2025-10-14."
+  },
+  "recorded_extraction": {
+    "name": "Lumen Ledger",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Bookkeeping automation for small agencies",
+        "source_url": "https://lumen-ledger.example/",
+        "evidence": "Lumen Ledger builds bookkeeping automation for small agencies"
+      },
+      {
+        "kind": "products",
+        "value": "Lumen Core",
+        "source_url": "https://lumen-ledger.example/",
+        "evidence": "Our flagship product, Lumen Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2019",
+        "source_url": "https://lumen-ledger.example/about",
+        "evidence": "founded in 2019 in Lisbon"
+      },
+      {
+        "kind": "location",
+        "value": "Lisbon",
+        "source_url": "https://lumen-ledger.example/about",
+        "evidence": "headquartered in Lisbon"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 22 people",
+        "source_url": "https://lumen-ledger.example/about",
+        "evidence": "a team of 22 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Seed of $4M",
+        "date": "2025-09-02",
+        "source_url": "https://lumen-ledger.example/blog",
+        "evidence": "Lumen Ledger announced a $4M seed round led by Atlantic Seed Fund"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched bank feed sync",
+        "date": "2025-10-14",
+        "source_url": "https://lumen-ledger.example/blog",
+        "evidence": "Lumen Ledger launched bank feed sync"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Lumen Ledger builds bookkeeping automation for small agencies",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Lumen Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2019 in Lisbon",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Lisbon",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 22 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Lumen Ledger announced a $4M seed round led by Atlantic Seed Fund",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Lumen Ledger launched bank feed sync",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Lumen Ledger announced a $4M seed round led by Atlantic Seed Fund",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Lumen Ledger launched bank feed sync",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Lumen Ledger builds bookkeeping automation and was founded in 2019. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds bookkeeping automation",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Bookkeeping automation for small agencies"
+        }
+      },
+      {
+        "text": "founded in 2019",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2019"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

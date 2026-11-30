@@ -1,0 +1,137 @@
+{
+  "domain": "vantage-retail.example",
+  "pages": {
+    "https://vantage-retail.example/": "Vantage Retail builds store analytics for fashion retailers. Our flagship product, Vantage Core, replaces spreadsheets and manual follow-ups.",
+    "https://vantage-retail.example/about": "About Vantage Retail. Vantage Retail was founded in 2014 in Madrid. We are headquartered in Madrid with a team of 90 people.",
+    "https://vantage-retail.example/blog": "Vantage Retail announced a $20M Series B round led by Iberia Ventures on 2024-12-09. Vantage Retail launched a footfall heatmap on 2025-02-18."
+  },
+  "recorded_extraction": {
+    "name": "Vantage Retail",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Store analytics for fashion retailers",
+        "source_url": "https://vantage-retail.example/",
+        "evidence": "Vantage Retail builds store analytics for fashion retailers"
+      },
+      {
+        "kind": "products",
+        "value": "Vantage Core",
+        "source_url": "https://vantage-retail.example/",
+        "evidence": "Our flagship product, Vantage Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2014",
+        "source_url": "https://vantage-retail.example/about",
+        "evidence": "founded in 2014 in Madrid"
+      },
+      {
+        "kind": "location",
+        "value": "Madrid",
+        "source_url": "https://vantage-retail.example/about",
+        "evidence": "headquartered in Madrid"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 90 people",
+        "source_url": "https://vantage-retail.example/about",
+        "evidence": "a team of 90 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $20M",
+        "date": "2024-12-09",
+        "source_url": "https://vantage-retail.example/blog",
+        "evidence": "Vantage Retail announced a $20M Series B round led by Iberia Ventures"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a footfall heatmap",
+        "date": "2025-02-18",
+        "source_url": "https://vantage-retail.example/blog",
+        "evidence": "Vantage Retail launched a footfall heatmap"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Vantage Retail builds store analytics for fashion retailers",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Vantage Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2014 in Madrid",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Madrid",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 90 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Vantage Retail announced a $20M Series B round led by Iberia Ventures",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Vantage Retail launched a footfall heatmap",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Vantage Retail announced a $20M Series B round led by Iberia Ventures",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Vantage Retail launched a footfall heatmap",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Vantage Retail builds store analytics and was founded in 2014. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds store analytics",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Store analytics for fashion retailers"
+        }
+      },
+      {
+        "text": "founded in 2014",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2014"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "domain": "meadow-mobility.example",
+  "pages": {
+    "https://meadow-mobility.example/": "Meadow Mobility builds bike sharing platforms for city councils. Our flagship product, Meadow Core, replaces spreadsheets and manual follow-ups.",
+    "https://meadow-mobility.example/about": "About Meadow Mobility. Meadow Mobility was founded in 2017 in Utrecht. We are headquartered in Utrecht with a team of 55 people.",
+    "https://meadow-mobility.example/blog": "Meadow Mobility announced a $11M Series A round led by Canal Capital on 2025-07-22. Meadow Mobility launched a docking station map on 2025-10-30."
+  },
+  "recorded_extraction": {
+    "name": "Meadow Mobility",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Bike sharing platforms for city councils",
+        "source_url": "https://meadow-mobility.example/",
+        "evidence": "Meadow Mobility builds bike sharing platforms for city councils"
+      },
+      {
+        "kind": "products",
+        "value": "Meadow Core",
+        "source_url": "https://meadow-mobility.example/",
+        "evidence": "Our flagship product, Meadow Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2017",
+        "source_url": "https://meadow-mobility.example/about",
+        "evidence": "founded in 2017 in Utrecht"
+      },
+      {
+        "kind": "location",
+        "value": "Utrecht",
+        "source_url": "https://meadow-mobility.example/about",
+        "evidence": "headquartered in Utrecht"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 55 people",
+        "source_url": "https://meadow-mobility.example/about",
+        "evidence": "a team of 55 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $11M",
+        "date": "2025-07-22",
+        "source_url": "https://meadow-mobility.example/blog",
+        "evidence": "Meadow Mobility announced a $11M Series A round led by Canal Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a docking station map",
+        "date": "2025-10-30",
+        "source_url": "https://meadow-mobility.example/blog",
+        "evidence": "Meadow Mobility launched a docking station map"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Meadow Mobility builds bike sharing platforms for city councils",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Meadow Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2017 in Utrecht",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Utrecht",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 55 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Meadow Mobility announced a $11M Series A round led by Canal Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Meadow Mobility launched a docking station map",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Meadow Mobility announced a $11M Series A round led by Canal Capital",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Meadow Mobility launched a docking station map",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Meadow Mobility builds bike sharing platforms and was founded in 2017. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds bike sharing platforms",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Bike sharing platforms for city councils"
+        }
+      },
+      {
+        "text": "founded in 2017",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2017"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

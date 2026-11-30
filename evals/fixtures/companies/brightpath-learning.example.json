@@ -1,0 +1,137 @@
+{
+  "domain": "brightpath-learning.example",
+  "pages": {
+    "https://brightpath-learning.example/": "Brightpath Learning builds adaptive tutoring apps for primary schools. Our flagship product, Brightpath Core, replaces spreadsheets and manual follow-ups.",
+    "https://brightpath-learning.example/about": "About Brightpath Learning. Brightpath Learning was founded in 2018 in Leeds. We are headquartered in Leeds with a team of 35 people.",
+    "https://brightpath-learning.example/blog": "Brightpath Learning announced a $6M seed round led by Pennine Angels on 2024-11-05. Brightpath Learning launched a maths curriculum pack on 2025-01-30."
+  },
+  "recorded_extraction": {
+    "name": "Brightpath Learning",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Adaptive tutoring apps for primary schools",
+        "source_url": "https://brightpath-learning.example/",
+        "evidence": "Brightpath Learning builds adaptive tutoring apps for primary schools"
+      },
+      {
+        "kind": "products",
+        "value": "Brightpath Core",
+        "source_url": "https://brightpath-learning.example/",
+        "evidence": "Our flagship product, Brightpath Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2018",
+        "source_url": "https://brightpath-learning.example/about",
+        "evidence": "founded in 2018 in Leeds"
+      },
+      {
+        "kind": "location",
+        "value": "Leeds",
+        "source_url": "https://brightpath-learning.example/about",
+        "evidence": "headquartered in Leeds"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 35 people",
+        "source_url": "https://brightpath-learning.example/about",
+        "evidence": "a team of 35 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Seed of $6M",
+        "date": "2024-11-05",
+        "source_url": "https://brightpath-learning.example/blog",
+        "evidence": "Brightpath Learning announced a $6M seed round led by Pennine Angels"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a maths curriculum pack",
+        "date": "2025-01-30",
+        "source_url": "https://brightpath-learning.example/blog",
+        "evidence": "Brightpath Learning launched a maths curriculum pack"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Brightpath Learning builds adaptive tutoring apps for primary schools",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Brightpath Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2018 in Leeds",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Leeds",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 35 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Brightpath Learning announced a $6M seed round led by Pennine Angels",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Brightpath Learning launched a maths curriculum pack",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Brightpath Learning announced a $6M seed round led by Pennine Angels",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Brightpath Learning launched a maths curriculum pack",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Brightpath Learning builds adaptive tutoring apps and was founded in 2018. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds adaptive tutoring apps",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Adaptive tutoring apps for primary schools"
+        }
+      },
+      {
+        "text": "founded in 2018",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2018"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

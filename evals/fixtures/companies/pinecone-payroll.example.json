@@ -1,0 +1,137 @@
+{
+  "domain": "pinecone-payroll.example",
+  "pages": {
+    "https://pinecone-payroll.example/": "Pinecone Payroll builds payroll software for small teams. Our flagship product, Pinecone Core, replaces spreadsheets and manual follow-ups.",
+    "https://pinecone-payroll.example/about": "About Pinecone Payroll. Pinecone Payroll was founded in 2013 in Toronto. We are headquartered in Toronto with a team of 150 people.",
+    "https://pinecone-payroll.example/blog": "Pinecone Payroll announced a $25M Series B round led by Maple Capital on 2024-08-14. Pinecone Payroll launched a contractor payments feature on 2025-09-09."
+  },
+  "recorded_extraction": {
+    "name": "Pinecone Payroll",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Payroll software for small teams",
+        "source_url": "https://pinecone-payroll.example/",
+        "evidence": "Pinecone Payroll builds payroll software for small teams"
+      },
+      {
+        "kind": "products",
+        "value": "Pinecone Core",
+        "source_url": "https://pinecone-payroll.example/",
+        "evidence": "Our flagship product, Pinecone Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2013",
+        "source_url": "https://pinecone-payroll.example/about",
+        "evidence": "founded in 2013 in Toronto"
+      },
+      {
+        "kind": "location",
+        "value": "Toronto",
+        "source_url": "https://pinecone-payroll.example/about",
+        "evidence": "headquartered in Toronto"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 150 people",
+        "source_url": "https://pinecone-payroll.example/about",
+        "evidence": "a team of 150 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $25M",
+        "date": "2024-08-14",
+        "source_url": "https://pinecone-payroll.example/blog",
+        "evidence": "Pinecone Payroll announced a $25M Series B round led by Maple Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a contractor payments feature",
+        "date": "2025-09-09",
+        "source_url": "https://pinecone-payroll.example/blog",
+        "evidence": "Pinecone Payroll launched a contractor payments feature"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Pinecone Payroll builds payroll software for small teams",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Pinecone Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2013 in Toronto",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Toronto",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 150 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Pinecone Payroll announced a $25M Series B round led by Maple Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Pinecone Payroll launched a contractor payments feature",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Pinecone Payroll announced a $25M Series B round led by Maple Capital",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Pinecone Payroll launched a contractor payments feature",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Pinecone Payroll builds payroll software and was founded in 2013. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds payroll software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Payroll software for small teams"
+        }
+      },
+      {
+        "text": "founded in 2013",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2013"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

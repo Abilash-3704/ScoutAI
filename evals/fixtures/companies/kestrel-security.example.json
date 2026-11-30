@@ -1,0 +1,137 @@
+{
+  "domain": "kestrel-security.example",
+  "pages": {
+    "https://kestrel-security.example/": "Kestrel Security builds email phishing protection for mid-sized banks. Our flagship product, Kestrel Core, replaces spreadsheets and manual follow-ups.",
+    "https://kestrel-security.example/about": "About Kestrel Security. Kestrel Security was founded in 2017 in Tel Aviv. We are headquartered in Tel Aviv with a team of 95 people.",
+    "https://kestrel-security.example/blog": "Kestrel Security announced a $35M Series B round led by Negev Ventures on 2025-12-09. Kestrel Security launched a browser extension on 2025-12-29."
+  },
+  "recorded_extraction": {
+    "name": "Kestrel Security",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Email phishing protection for mid-sized banks",
+        "source_url": "https://kestrel-security.example/",
+        "evidence": "Kestrel Security builds email phishing protection for mid-sized banks"
+      },
+      {
+        "kind": "products",
+        "value": "Kestrel Core",
+        "source_url": "https://kestrel-security.example/",
+        "evidence": "Our flagship product, Kestrel Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2017",
+        "source_url": "https://kestrel-security.example/about",
+        "evidence": "founded in 2017 in Tel Aviv"
+      },
+      {
+        "kind": "location",
+        "value": "Tel Aviv",
+        "source_url": "https://kestrel-security.example/about",
+        "evidence": "headquartered in Tel Aviv"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 95 people",
+        "source_url": "https://kestrel-security.example/about",
+        "evidence": "a team of 95 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $35M",
+        "date": "2025-12-09",
+        "source_url": "https://kestrel-security.example/blog",
+        "evidence": "Kestrel Security announced a $35M Series B round led by Negev Ventures"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a browser extension",
+        "date": "2025-12-29",
+        "source_url": "https://kestrel-security.example/blog",
+        "evidence": "Kestrel Security launched a browser extension"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Kestrel Security builds email phishing protection for mid-sized banks",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Kestrel Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2017 in Tel Aviv",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Tel Aviv",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 95 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Kestrel Security announced a $35M Series B round led by Negev Ventures",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Kestrel Security launched a browser extension",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Kestrel Security announced a $35M Series B round led by Negev Ventures",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Kestrel Security launched a browser extension",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Kestrel Security builds email phishing protection and was founded in 2017. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds email phishing protection",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Email phishing protection for mid-sized banks"
+        }
+      },
+      {
+        "text": "founded in 2017",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2017"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

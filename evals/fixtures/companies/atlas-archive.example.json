@@ -1,0 +1,144 @@
+{
+  "domain": "atlas-archive.example",
+  "pages": {
+    "https://atlas-archive.example/": "Atlas Archive builds document management for law firms. Our flagship product, Atlas Core, replaces spreadsheets and manual follow-ups.",
+    "https://atlas-archive.example/about": "About Atlas Archive. Atlas Archive was founded in 2011 in Chicago. We are headquartered in Chicago with a team of 200 people.",
+    "https://atlas-archive.example/blog": "Atlas Archive announced a $50M Series C round led by Lakeshore Equity on 2023-10-02. Atlas Archive launched a redaction assistant on 2025-11-12."
+  },
+  "recorded_extraction": {
+    "name": "Atlas Archive",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Document management for law firms",
+        "source_url": "https://atlas-archive.example/",
+        "evidence": "Atlas Archive builds document management for law firms"
+      },
+      {
+        "kind": "products",
+        "value": "Atlas Core",
+        "source_url": "https://atlas-archive.example/",
+        "evidence": "Our flagship product, Atlas Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2011",
+        "source_url": "https://atlas-archive.example/about",
+        "evidence": "founded in 2011 in Chicago"
+      },
+      {
+        "kind": "location",
+        "value": "Chicago",
+        "source_url": "https://atlas-archive.example/about",
+        "evidence": "headquartered in Chicago"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 200 people",
+        "source_url": "https://atlas-archive.example/about",
+        "evidence": "a team of 200 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series c of $50M",
+        "date": "2023-10-02",
+        "source_url": "https://atlas-archive.example/blog",
+        "evidence": "Atlas Archive announced a $50M Series C round led by Lakeshore Equity"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a redaction assistant",
+        "date": "2025-11-12",
+        "source_url": "https://atlas-archive.example/blog",
+        "evidence": "Atlas Archive launched a redaction assistant"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Atlas Archive builds document management for law firms",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Atlas Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2011 in Chicago",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Chicago",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 200 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Atlas Archive announced a $50M Series C round led by Lakeshore Equity",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Atlas Archive launched a redaction assistant",
+        "label": "correct"
+      }
+    ],
+    "missed": [
+      {
+        "kind": "target_customers",
+        "value": "law firms",
+        "source_url": "https://atlas-archive.example/",
+        "evidence": "for law firms"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Atlas Archive announced a $50M Series C round led by Lakeshore Equity",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Atlas Archive launched a redaction assistant",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Atlas Archive builds document management and was founded in 2011. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds document management",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Document management for law firms"
+        }
+      },
+      {
+        "text": "founded in 2011",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2011"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

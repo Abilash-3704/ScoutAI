@@ -1,0 +1,137 @@
+{
+  "domain": "redwood-robotics.example",
+  "pages": {
+    "https://redwood-robotics.example/": "Redwood Robotics builds warehouse picking robots for e-commerce warehouses. Our flagship product, Redwood Core, replaces spreadsheets and manual follow-ups.",
+    "https://redwood-robotics.example/about": "About Redwood Robotics. Redwood Robotics was founded in 2018 in Oakland. We are headquartered in Oakland with a team of 110 people.",
+    "https://redwood-robotics.example/blog": "Redwood Robotics announced a $40M Series B round led by Bay Industrial on 2025-11-03. Redwood Robotics launched a pallet handling arm on 2025-12-15."
+  },
+  "recorded_extraction": {
+    "name": "Redwood Robotics",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Warehouse picking robots for e-commerce warehouses",
+        "source_url": "https://redwood-robotics.example/",
+        "evidence": "Redwood Robotics builds warehouse picking robots for e-commerce warehouses"
+      },
+      {
+        "kind": "products",
+        "value": "Redwood Core",
+        "source_url": "https://redwood-robotics.example/",
+        "evidence": "Our flagship product, Redwood Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2018",
+        "source_url": "https://redwood-robotics.example/about",
+        "evidence": "founded in 2018 in Oakland"
+      },
+      {
+        "kind": "location",
+        "value": "Oakland",
+        "source_url": "https://redwood-robotics.example/about",
+        "evidence": "headquartered in Oakland"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 110 people",
+        "source_url": "https://redwood-robotics.example/about",
+        "evidence": "a team of 110 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $40M",
+        "date": "2025-11-03",
+        "source_url": "https://redwood-robotics.example/blog",
+        "evidence": "Redwood Robotics announced a $40M Series B round led by Bay Industrial"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a pallet handling arm",
+        "date": "2025-12-15",
+        "source_url": "https://redwood-robotics.example/blog",
+        "evidence": "Redwood Robotics launched a pallet handling arm"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Redwood Robotics builds warehouse picking robots for e-commerce warehouses",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Redwood Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2018 in Oakland",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Oakland",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 110 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Redwood Robotics announced a $40M Series B round led by Bay Industrial",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Redwood Robotics launched a pallet handling arm",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Redwood Robotics announced a $40M Series B round led by Bay Industrial",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Redwood Robotics launched a pallet handling arm",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Redwood Robotics builds warehouse picking robots and was founded in 2018. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds warehouse picking robots",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Warehouse picking robots for e-commerce warehouses"
+        }
+      },
+      {
+        "text": "founded in 2018",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2018"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

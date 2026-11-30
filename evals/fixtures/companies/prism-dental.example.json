@@ -1,0 +1,137 @@
+{
+  "domain": "prism-dental.example",
+  "pages": {
+    "https://prism-dental.example/": "Prism Dental builds intraoral scanners for orthodontists. Our flagship product, Prism Core, replaces spreadsheets and manual follow-ups.",
+    "https://prism-dental.example/about": "About Prism Dental. Prism Dental was founded in 2013 in Munich. We are headquartered in Munich with a team of 160 people.",
+    "https://prism-dental.example/blog": "Prism Dental announced a $55M Series C round led by Isar Equity on 2025-03-26. Prism Dental launched a faster scanning wand on 2025-10-09."
+  },
+  "recorded_extraction": {
+    "name": "Prism Dental",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Intraoral scanners for orthodontists",
+        "source_url": "https://prism-dental.example/",
+        "evidence": "Prism Dental builds intraoral scanners for orthodontists"
+      },
+      {
+        "kind": "products",
+        "value": "Prism Core",
+        "source_url": "https://prism-dental.example/",
+        "evidence": "Our flagship product, Prism Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2013",
+        "source_url": "https://prism-dental.example/about",
+        "evidence": "founded in 2013 in Munich"
+      },
+      {
+        "kind": "location",
+        "value": "Munich",
+        "source_url": "https://prism-dental.example/about",
+        "evidence": "headquartered in Munich"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 160 people",
+        "source_url": "https://prism-dental.example/about",
+        "evidence": "a team of 160 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series c of $55M",
+        "date": "2025-03-26",
+        "source_url": "https://prism-dental.example/blog",
+        "evidence": "Prism Dental announced a $55M Series C round led by Isar Equity"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a faster scanning wand",
+        "date": "2025-10-09",
+        "source_url": "https://prism-dental.example/blog",
+        "evidence": "Prism Dental launched a faster scanning wand"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Prism Dental builds intraoral scanners for orthodontists",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Prism Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2013 in Munich",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Munich",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 160 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Prism Dental announced a $55M Series C round led by Isar Equity",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Prism Dental launched a faster scanning wand",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Prism Dental announced a $55M Series C round led by Isar Equity",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Prism Dental launched a faster scanning wand",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Prism Dental builds intraoral scanners and was founded in 2013. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds intraoral scanners",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Intraoral scanners for orthodontists"
+        }
+      },
+      {
+        "text": "founded in 2013",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2013"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

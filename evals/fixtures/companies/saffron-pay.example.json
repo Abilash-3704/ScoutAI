@@ -1,0 +1,141 @@
+{
+  "domain": "saffron-pay.example",
+  "pages": {
+    "https://saffron-pay.example/": "Saffron Pay builds invoice financing for freelancers. Our flagship product, Saffron Core, replaces spreadsheets and manual follow-ups.",
+    "https://saffron-pay.example/about": "About Saffron Pay. Saffron Pay was founded in 2019 in Mumbai. We are headquartered in Mumbai with a team of 65 people.",
+    "https://saffron-pay.example/blog": "Saffron Pay announced a $18M Series A round led by Deccan Capital on 2025-06-30. Saffron Pay launched same-day payouts on 2025-09-25."
+  },
+  "recorded_extraction": {
+    "name": "Saffron Pay",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Invoice financing for freelancers",
+        "source_url": "https://saffron-pay.example/",
+        "evidence": "Saffron Pay builds invoice financing for freelancers"
+      },
+      {
+        "kind": "products",
+        "value": "Saffron Core",
+        "source_url": "https://saffron-pay.example/",
+        "evidence": "Our flagship product, Saffron Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2019",
+        "source_url": "https://saffron-pay.example/about",
+        "evidence": "founded in 2019 in Mumbai"
+      },
+      {
+        "kind": "location",
+        "value": "Mumbai",
+        "source_url": "https://saffron-pay.example/about",
+        "evidence": "headquartered in Mumbai"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 65 people",
+        "source_url": "https://saffron-pay.example/about",
+        "evidence": "a team of 65 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $18M",
+        "date": "2025-06-30",
+        "source_url": "https://saffron-pay.example/blog",
+        "evidence": "Saffron Pay announced a $18M Series A round led by Deccan Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched same-day payouts",
+        "date": "2025-09-25",
+        "source_url": "https://saffron-pay.example/blog",
+        "evidence": "Saffron Pay launched same-day payouts"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Saffron Pay builds invoice financing for freelancers",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Saffron Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2019 in Mumbai",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Mumbai",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 65 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Saffron Pay announced a $18M Series A round led by Deccan Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Saffron Pay launched same-day payouts",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Saffron Pay announced a $18M Series A round led by Deccan Capital",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Saffron Pay launched same-day payouts",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Saffron Pay builds invoice financing and was founded in 2019. We help finance teams save time. You also employ 195 people across Europe.",
+    "claims": [
+      {
+        "text": "builds invoice financing",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Invoice financing for freelancers"
+        }
+      },
+      {
+        "text": "founded in 2019",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2019"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      },
+      {
+        "text": "employ 195 people across Europe",
+        "source": "none"
+      }
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "domain": "maple-mortgage.example",
+  "pages": {
+    "https://maple-mortgage.example/": "Maple Mortgage builds mortgage origination software for credit unions. Our flagship product, Maple Core, replaces spreadsheets and manual follow-ups.",
+    "https://maple-mortgage.example/about": "About Maple Mortgage. Maple Mortgage was founded in 2012 in Calgary. We are headquartered in Calgary with a team of 130 people.",
+    "https://maple-mortgage.example/blog": "Maple Mortgage announced a $28M Series B round led by Prairie Capital on 2025-09-16. Maple Mortgage launched an income verification module on 2025-11-27."
+  },
+  "recorded_extraction": {
+    "name": "Maple Mortgage",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Mortgage origination software for credit unions",
+        "source_url": "https://maple-mortgage.example/",
+        "evidence": "Maple Mortgage builds mortgage origination software for credit unions"
+      },
+      {
+        "kind": "products",
+        "value": "Maple Core",
+        "source_url": "https://maple-mortgage.example/",
+        "evidence": "Our flagship product, Maple Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2012",
+        "source_url": "https://maple-mortgage.example/about",
+        "evidence": "founded in 2012 in Calgary"
+      },
+      {
+        "kind": "location",
+        "value": "Calgary",
+        "source_url": "https://maple-mortgage.example/about",
+        "evidence": "headquartered in Calgary"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 130 people",
+        "source_url": "https://maple-mortgage.example/about",
+        "evidence": "a team of 130 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $28M",
+        "date": "2025-09-16",
+        "source_url": "https://maple-mortgage.example/blog",
+        "evidence": "Maple Mortgage announced a $28M Series B round led by Prairie Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched an income verification module",
+        "date": "2025-11-27",
+        "source_url": "https://maple-mortgage.example/blog",
+        "evidence": "Maple Mortgage launched an income verification module"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Maple Mortgage builds mortgage origination software for credit unions",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Maple Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2012 in Calgary",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Calgary",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 130 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Maple Mortgage announced a $28M Series B round led by Prairie Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Maple Mortgage launched an income verification module",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Maple Mortgage announced a $28M Series B round led by Prairie Capital",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Maple Mortgage launched an income verification module",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Maple Mortgage builds mortgage origination software and was founded in 2012. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds mortgage origination software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Mortgage origination software for credit unions"
+        }
+      },
+      {
+        "text": "founded in 2012",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2012"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

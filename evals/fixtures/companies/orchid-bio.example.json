@@ -1,0 +1,143 @@
+{
+  "domain": "orchid-bio.example",
+  "pages": {
+    "https://orchid-bio.example/": "Orchid Bio builds lab inventory software for university labs. Our flagship product, Orchid Core, replaces spreadsheets and manual follow-ups.",
+    "https://orchid-bio.example/about": "About Orchid Bio. Orchid Bio was founded in 2016 in Boston. We are headquartered in Boston with a team of 40 people.",
+    "https://orchid-bio.example/blog": "Orchid Bio announced a $14M Series A round led by Beacon Biotech Fund on 2025-12-11. Orchid Bio launched a freezer sensor integration on 2025-12-22."
+  },
+  "recorded_extraction": {
+    "name": "Orchid Bio",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Lab inventory software for university labs",
+        "source_url": "https://orchid-bio.example/",
+        "evidence": "Orchid Bio builds lab inventory software for university labs"
+      },
+      {
+        "kind": "products",
+        "value": "Orchid Core",
+        "source_url": "https://orchid-bio.example/",
+        "evidence": "Our flagship product, Orchid Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2016",
+        "source_url": "https://orchid-bio.example/about",
+        "evidence": "founded in 2016 in Boston"
+      },
+      {
+        "kind": "location",
+        "value": "Boston",
+        "source_url": "https://orchid-bio.example/about",
+        "evidence": "headquartered in Boston"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 40 people",
+        "source_url": "https://orchid-bio.example/about",
+        "evidence": "a team of 40 people"
+      },
+      {
+        "kind": "leadership",
+        "value": "CEO of Orchid Bio is Alex Moreno",
+        "source_url": "https://orchid-bio.example/about",
+        "evidence": "Alex Moreno, CEO of Orchid Bio, has led the company since day one"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $14M",
+        "date": "2025-12-11",
+        "source_url": "https://orchid-bio.example/blog",
+        "evidence": "Orchid Bio announced a $14M Series A round led by Beacon Biotech Fund"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a freezer sensor integration",
+        "date": "2025-12-22",
+        "source_url": "https://orchid-bio.example/blog",
+        "evidence": "Orchid Bio launched a freezer sensor integration"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Orchid Bio builds lab inventory software for university labs",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Orchid Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2016 in Boston",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Boston",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 40 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Orchid Bio announced a $14M Series A round led by Beacon Biotech Fund",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Orchid Bio launched a freezer sensor integration",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Orchid Bio announced a $14M Series A round led by Beacon Biotech Fund",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Orchid Bio launched a freezer sensor integration",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Orchid Bio builds lab inventory software and was founded in 2016. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds lab inventory software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Lab inventory software for university labs"
+        }
+      },
+      {
+        "text": "founded in 2016",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2016"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}
