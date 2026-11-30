@@ -239,6 +239,7 @@ async def signals_json(
         out.append(
             {
                 "id": signal.id,
+                "fact_id": fact.id,
                 "type": signal.type,
                 "summary": fact.value,
                 "occurred_on": signal.occurred_on.isoformat(),

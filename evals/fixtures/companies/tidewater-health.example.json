@@ -1,0 +1,143 @@
+{
+  "domain": "tidewater-health.example",
+  "pages": {
+    "https://tidewater-health.example/": "Tidewater Health builds patient scheduling software for dental clinics. Our flagship product, Tidewater Core, replaces spreadsheets and manual follow-ups.",
+    "https://tidewater-health.example/about": "About Tidewater Health. Tidewater Health was founded in 2017 in Portland. We are headquartered in Portland with a team of 60 people.",
+    "https://tidewater-health.example/blog": "Tidewater Health announced a $15M Series A round led by Cascade Partners on 2025-08-19. Tidewater Health launched a text reminder service on 2025-12-01."
+  },
+  "recorded_extraction": {
+    "name": "Tidewater Health",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Patient scheduling software for dental clinics",
+        "source_url": "https://tidewater-health.example/",
+        "evidence": "Tidewater Health builds patient scheduling software for dental clinics"
+      },
+      {
+        "kind": "products",
+        "value": "Tidewater Core",
+        "source_url": "https://tidewater-health.example/",
+        "evidence": "Our flagship product, Tidewater Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2017",
+        "source_url": "https://tidewater-health.example/about",
+        "evidence": "founded in 2017 in Portland"
+      },
+      {
+        "kind": "location",
+        "value": "Portland",
+        "source_url": "https://tidewater-health.example/about",
+        "evidence": "headquartered in Portland"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 60 people",
+        "source_url": "https://tidewater-health.example/about",
+        "evidence": "a team of 60 people"
+      },
+      {
+        "kind": "leadership",
+        "value": "CEO of Tidewater Health is Alex Moreno",
+        "source_url": "https://tidewater-health.example/about",
+        "evidence": "Alex Moreno, CEO of Tidewater Health, has led the company since day one"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $15M",
+        "date": "2025-08-19",
+        "source_url": "https://tidewater-health.example/blog",
+        "evidence": "Tidewater Health announced a $15M Series A round led by Cascade Partners"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a text reminder service",
+        "date": "2025-12-01",
+        "source_url": "https://tidewater-health.example/blog",
+        "evidence": "Tidewater Health launched a text reminder service"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Tidewater Health builds patient scheduling software for dental clinics",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Tidewater Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2017 in Portland",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Portland",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 60 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Tidewater Health announced a $15M Series A round led by Cascade Partners",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Tidewater Health launched a text reminder service",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Tidewater Health announced a $15M Series A round led by Cascade Partners",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Tidewater Health launched a text reminder service",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Tidewater Health builds patient scheduling software and was founded in 2017. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds patient scheduling software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Patient scheduling software for dental clinics"
+        }
+      },
+      {
+        "text": "founded in 2017",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2017"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

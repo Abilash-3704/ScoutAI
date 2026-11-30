@@ -1,0 +1,141 @@
+{
+  "domain": "skylark-aero.example",
+  "pages": {
+    "https://skylark-aero.example/": "Skylark Aero builds drone inspection services for wind farm operators. Our flagship product, Skylark Core, replaces spreadsheets and manual follow-ups.",
+    "https://skylark-aero.example/about": "About Skylark Aero. Skylark Aero was founded in 2020 in Aarhus. We are headquartered in Aarhus with a team of 28 people.",
+    "https://skylark-aero.example/blog": "Skylark Aero announced a $7M seed round led by Nordic Wind Fund on 2025-12-03. Skylark Aero launched an automated blade report on 2025-12-18."
+  },
+  "recorded_extraction": {
+    "name": "Skylark Aero",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Drone inspection services for wind farm operators",
+        "source_url": "https://skylark-aero.example/",
+        "evidence": "Skylark Aero builds drone inspection services for wind farm operators"
+      },
+      {
+        "kind": "products",
+        "value": "Skylark Core",
+        "source_url": "https://skylark-aero.example/",
+        "evidence": "Our flagship product, Skylark Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2020",
+        "source_url": "https://skylark-aero.example/about",
+        "evidence": "founded in 2020 in Aarhus"
+      },
+      {
+        "kind": "location",
+        "value": "Aarhus",
+        "source_url": "https://skylark-aero.example/about",
+        "evidence": "headquartered in Aarhus"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 28 people",
+        "source_url": "https://skylark-aero.example/about",
+        "evidence": "a team of 28 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Seed of $7M",
+        "date": "2025-12-03",
+        "source_url": "https://skylark-aero.example/blog",
+        "evidence": "Skylark Aero announced a $7M seed round led by Nordic Wind Fund"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched an automated blade report",
+        "date": "2025-12-18",
+        "source_url": "https://skylark-aero.example/blog",
+        "evidence": "Skylark Aero launched an automated blade report"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Skylark Aero builds drone inspection services for wind farm operators",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Skylark Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2020 in Aarhus",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Aarhus",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 28 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Skylark Aero announced a $7M seed round led by Nordic Wind Fund",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Skylark Aero launched an automated blade report",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Skylark Aero announced a $7M seed round led by Nordic Wind Fund",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Skylark Aero launched an automated blade report",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Skylark Aero builds drone inspection services and was founded in 2020. We help finance teams save time. You also employ 84 people across Europe.",
+    "claims": [
+      {
+        "text": "builds drone inspection services",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Drone inspection services for wind farm operators"
+        }
+      },
+      {
+        "text": "founded in 2020",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2020"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      },
+      {
+        "text": "employ 84 people across Europe",
+        "source": "none"
+      }
+    ]
+  }
+}

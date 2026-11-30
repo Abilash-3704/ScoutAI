@@ -1,0 +1,141 @@
+{
+  "domain": "opal-interiors.example",
+  "pages": {
+    "https://opal-interiors.example/": "Opal Interiors builds 3D room planning for furniture brands. Our flagship product, Opal Core, replaces spreadsheets and manual follow-ups.",
+    "https://opal-interiors.example/about": "About Opal Interiors. Opal Interiors was founded in 2019 in Stockholm. We are headquartered in Stockholm with a team of 33 people.",
+    "https://opal-interiors.example/blog": "Opal Interiors announced a $7M seed round led by Fjord Seed on 2025-11-14. Opal Interiors launched an augmented reality preview on 2025-12-12."
+  },
+  "recorded_extraction": {
+    "name": "Opal Interiors",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "3d room planning for furniture brands",
+        "source_url": "https://opal-interiors.example/",
+        "evidence": "Opal Interiors builds 3D room planning for furniture brands"
+      },
+      {
+        "kind": "products",
+        "value": "Opal Core",
+        "source_url": "https://opal-interiors.example/",
+        "evidence": "Our flagship product, Opal Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2019",
+        "source_url": "https://opal-interiors.example/about",
+        "evidence": "founded in 2019 in Stockholm"
+      },
+      {
+        "kind": "location",
+        "value": "Stockholm",
+        "source_url": "https://opal-interiors.example/about",
+        "evidence": "headquartered in Stockholm"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 33 people",
+        "source_url": "https://opal-interiors.example/about",
+        "evidence": "a team of 33 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Seed of $7M",
+        "date": "2025-11-14",
+        "source_url": "https://opal-interiors.example/blog",
+        "evidence": "Opal Interiors announced a $7M seed round led by Fjord Seed"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched an augmented reality preview",
+        "date": "2025-12-12",
+        "source_url": "https://opal-interiors.example/blog",
+        "evidence": "Opal Interiors launched an augmented reality preview"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Opal Interiors builds 3D room planning for furniture brands",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Opal Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2019 in Stockholm",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Stockholm",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 33 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Opal Interiors announced a $7M seed round led by Fjord Seed",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Opal Interiors launched an augmented reality preview",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Opal Interiors announced a $7M seed round led by Fjord Seed",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Opal Interiors launched an augmented reality preview",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Opal Interiors builds 3D room planning and was founded in 2019. We help finance teams save time. You also employ 99 people across Europe.",
+    "claims": [
+      {
+        "text": "builds 3D room planning",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "3d room planning for furniture brands"
+        }
+      },
+      {
+        "text": "founded in 2019",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2019"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      },
+      {
+        "text": "employ 99 people across Europe",
+        "source": "none"
+      }
+    ]
+  }
+}

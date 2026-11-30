@@ -1,0 +1,137 @@
+{
+  "domain": "glacier-cloud.example",
+  "pages": {
+    "https://glacier-cloud.example/": "Glacier Cloud builds backup storage for managed service providers. Our flagship product, Glacier Core, replaces spreadsheets and manual follow-ups.",
+    "https://glacier-cloud.example/about": "About Glacier Cloud. Glacier Cloud was founded in 2015 in Reykjavik. We are headquartered in Reykjavik with a team of 38 people.",
+    "https://glacier-cloud.example/blog": "Glacier Cloud announced a $8M seed round led by Northern Lights Fund on 2024-02-21. Glacier Cloud launched an immutable backup tier on 2024-05-16."
+  },
+  "recorded_extraction": {
+    "name": "Glacier Cloud",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Backup storage for managed service providers",
+        "source_url": "https://glacier-cloud.example/",
+        "evidence": "Glacier Cloud builds backup storage for managed service providers"
+      },
+      {
+        "kind": "products",
+        "value": "Glacier Core",
+        "source_url": "https://glacier-cloud.example/",
+        "evidence": "Our flagship product, Glacier Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2015",
+        "source_url": "https://glacier-cloud.example/about",
+        "evidence": "founded in 2015 in Reykjavik"
+      },
+      {
+        "kind": "location",
+        "value": "Reykjavik",
+        "source_url": "https://glacier-cloud.example/about",
+        "evidence": "headquartered in Reykjavik"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 38 people",
+        "source_url": "https://glacier-cloud.example/about",
+        "evidence": "a team of 38 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Seed of $8M",
+        "date": "2024-02-21",
+        "source_url": "https://glacier-cloud.example/blog",
+        "evidence": "Glacier Cloud announced a $8M seed round led by Northern Lights Fund"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched an immutable backup tier",
+        "date": "2024-05-16",
+        "source_url": "https://glacier-cloud.example/blog",
+        "evidence": "Glacier Cloud launched an immutable backup tier"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Glacier Cloud builds backup storage for managed service providers",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Glacier Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2015 in Reykjavik",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Reykjavik",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 38 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Glacier Cloud announced a $8M seed round led by Northern Lights Fund",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Glacier Cloud launched an immutable backup tier",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Glacier Cloud announced a $8M seed round led by Northern Lights Fund",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Glacier Cloud launched an immutable backup tier",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Glacier Cloud builds backup storage and was founded in 2015. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds backup storage",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Backup storage for managed service providers"
+        }
+      },
+      {
+        "text": "founded in 2015",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2015"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}
