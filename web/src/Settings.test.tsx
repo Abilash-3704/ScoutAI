@@ -22,6 +22,7 @@ function stub(handler: (req: Req) => unknown) {
         url,
         body: init?.body ? JSON.parse(init.body as string) : undefined,
       };
+      if (url === "/api/v1/tokens") return { ok: true, status: 200, json: async () => [] }; // ApiTokens has its own tests
       requests.push(req);
       const out = handler(req) as { status?: number; body?: unknown };
       const status = out.status ?? 200;
