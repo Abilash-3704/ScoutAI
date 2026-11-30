@@ -77,3 +77,9 @@ _Avoid_: Cadence, campaign, drip
 **Approval**:
 A user's sign-off on a specific Draft version (or Sequence), which moves the Account to `approved` and is recorded in the audit log.
 _Avoid_: Send, publish
+
+## Agent access
+
+**API token**:
+A personal secret a user creates in Settings so an agent can use Scout over MCP as that user. Shown once, stored only as a hash, revocable. Grants read tools only until write tools are added; it can never approve, mark contacted or sync.
+_Avoid_: Key, password, session

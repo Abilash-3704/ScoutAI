@@ -1,14 +1,14 @@
 """watchlists, watchlist_items, seen_signals, signal_alerts, scheduler_runs
 
-Revision ID: 0019_watchlists
-Revises: 0018_extraction_hash
+Revision ID: 0020_watchlists
+Revises: 0019_api_tokens
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0019_watchlists"
-down_revision = "0018_extraction_hash"
+revision = "0020_watchlists"
+down_revision = "0019_api_tokens"
 branch_labels = None
 depends_on = None
 

@@ -16,10 +16,12 @@ from scout.companies import router as companies_router
 from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker, run_migrations
 from scout.deps import Dependencies
+from scout.mcp_server import mount_mcp
 from scout.jobs import ArqJobQueue, InlineJobQueue
 from scout.profile import router as profile_router
 from scout.searches import router as searches_router
 from scout.watchlist_routes import router as watchlists_router
+from scout.tokens import router as tokens_router
 
 
 class HeartbeatIn(BaseModel):
@@ -40,13 +42,15 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
         app.state.deps = deps
         if isinstance(deps.queue, InlineJobQueue):
             deps.queue.ctx = {"db": db, "app": app}
-        yield
+        async with mcp_server.session_manager.run():
+            yield
         if isinstance(deps.queue, ArqJobQueue):
             await deps.queue.close()
         await redis.aclose()
         await engine.dispose()
 
     app = FastAPI(title="Scout", lifespan=lifespan)
+    mcp_server = mount_mcp(app)
     app.include_router(auth_router)
     app.include_router(icps_router)
     app.include_router(companies_router)
@@ -57,6 +61,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app.include_router(evaluation_router)
     app.include_router(fact_reports_router)
     app.include_router(watchlists_router)
+    app.include_router(tokens_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
