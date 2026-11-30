@@ -59,6 +59,10 @@ export type Company = {
   suggested_contacts: Contact[];
 };
 
+export type WatchlistItem = { company_id: number; domain: string; name: string | null };
+
+export type Watchlist = { id: number; name: string; items: WatchlistItem[] };
+
 /** One stored eval run; the four metric fields are null when a run had nothing to score. */
 export type EvalRun = {
   id: number;

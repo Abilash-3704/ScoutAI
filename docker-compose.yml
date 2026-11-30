@@ -25,6 +25,13 @@ services:
       timeout: 3s
       retries: 20
 
+  mailpit:
+    # Local SMTP sink for the weekly digest: mail on 1025, inbox UI at http://localhost:8025
+    image: axllent/mailpit:v1.21
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
   api:
     build: ./backend
     command: uvicorn scout.main:app --host 0.0.0.0 --port 8000
@@ -35,6 +42,10 @@ services:
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       EXA_API_KEY: ${EXA_API_KEY:-}
       SCOUT_EXA_ENABLED: ${SCOUT_EXA_ENABLED:-false}
+      SCOUT_SMTP_HOST: ${SCOUT_SMTP_HOST:-mailpit}
+      SCOUT_SMTP_PORT: ${SCOUT_SMTP_PORT:-1025}
+      SCOUT_PUBLIC_URL: ${SCOUT_PUBLIC_URL:-http://localhost:3000}
+      SCOUT_WATCHLIST_REFRESH_INTERVAL_HOURS: ${SCOUT_WATCHLIST_REFRESH_INTERVAL_HOURS:-168}
     ports:
       - "8000:8000"
     volumes:
@@ -58,6 +69,7 @@ services:
       - ./prompts:/app/prompts:ro
     depends_on:
       api: {condition: service_healthy}
+      mailpit: {condition: service_started}
 
   web:
     build: ./web

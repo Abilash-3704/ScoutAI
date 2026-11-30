@@ -9,6 +9,7 @@ from scout.ports import (
     GitHub,
     JobBoard,
     LlmClient,
+    Mailer,
     SearchProvider,
 )
 
@@ -26,3 +27,4 @@ class Dependencies:
     jobboards: JobBoard
     github: GitHub
     feeds: FeedReader
+    mailer: Mailer

@@ -164,7 +164,7 @@ async def _company_json(
 
 
 async def _gather_pages(
-    db, company: Company, app, *, dig_deeper: bool = False
+    db, company: Company, app, *, dig_deeper: bool = False, fresh: bool = False
 ) -> tuple[list[Page], FetchedPage | None]:
     """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped.
 
@@ -184,7 +184,7 @@ async def _gather_pages(
     async def get(url: str, kind: str, first: bool) -> None:
         nonlocal links, home
         page = await db.scalar(select(Page).where(Page.url == url))
-        if not dig_deeper and page is not None and page.fetched_at >= fresh_after:
+        if not (dig_deeper or fresh) and page is not None and page.fetched_at >= fresh_after:
             pages.append(page)
             return
         try:
@@ -223,9 +223,12 @@ def _extraction_hash(pages: list[Page], prompt_id: str, model: str) -> str:
     return hashlib.sha256("\n".join([prompt_id, model, *parts]).encode()).hexdigest()
 
 
-async def research_company(app, domain: str, *, dig_deeper: bool = False) -> Company:
+async def research_company(
+    app, domain: str, *, dig_deeper: bool = False, refresh: bool = False
+) -> Company:
     """Research a Company. Research inside the reuse window is returned as is; dig_deeper
-    ignores the window and the page cache and looks at extra pages. Pages whose text is
+    ignores the window and the page cache and looks at extra pages; refresh (the weekly
+    watchlist job) ignores them too but looks at the usual pages. Pages whose text is
     unchanged since the last extraction skip the LLM."""
     settings, deps = app.state.settings, app.state.deps
     thresholds = Thresholds(
@@ -239,13 +242,15 @@ async def research_company(app, domain: str, *, dig_deeper: bool = False) -> Com
             db.add(company)
             await db.flush()
         elif (
-            not dig_deeper
+            not (dig_deeper or refresh)
             and company.last_researched_at is not None
             and company.last_researched_at
             >= deps.clock.now() - timedelta(days=settings.research_reuse_days)
         ):
             return company
-        pages, home = await _gather_pages(db, company, app, dig_deeper=dig_deeper)
+        pages, home = await _gather_pages(
+            db, company, app, dig_deeper=dig_deeper, fresh=refresh
+        )
         previous_tech = await tech_names(db, company)
         by_url = {page.url: page for page in pages}
 

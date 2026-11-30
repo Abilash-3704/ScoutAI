@@ -8,10 +8,12 @@ process runs the job; in tests ``InlineJobQueue`` runs it immediately.
 from types import SimpleNamespace
 from typing import Any, Protocol
 
+from arq import cron
 from arq.connections import ArqRedis, RedisSettings, create_pool
 
 from scout.config import Settings
 from scout.db import Heartbeat, make_engine, make_sessionmaker
+from scout.monitoring import refresh_watchlists_job, watchlist_tick
 from scout.searches import run_search
 
 
@@ -21,7 +23,7 @@ async def record_heartbeat(ctx: dict[str, Any], note: str) -> None:
         await session.commit()
 
 
-JOBS = [record_heartbeat, run_search]
+JOBS = [record_heartbeat, run_search, refresh_watchlists_job]
 
 
 class JobQueue(Protocol):
@@ -75,6 +77,8 @@ async def _worker_shutdown(ctx: dict[str, Any]) -> None:
 
 class WorkerSettings:
     functions = JOBS
+    # Every 5 minutes: runs the weekly watchlist refresh when its interval has passed.
+    cron_jobs = [cron(watchlist_tick, minute=set(range(0, 60, 5)), run_at_startup=True)]
     on_startup = _worker_startup
     on_shutdown = _worker_shutdown
     redis_settings = RedisSettings.from_dsn(Settings().redis_url)

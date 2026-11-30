@@ -90,5 +90,9 @@ class CrmConnector(Protocol):
     async def find_or_create_company(self, domain: str) -> str: ...
 
 
+class Mailer(Protocol):
+    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None: ...
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...

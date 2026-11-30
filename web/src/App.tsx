@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
-import { Building2, ChartColumn, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
+import { Building2, ChartColumn, Eye, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
 import { Drafts } from "./Drafts";
@@ -9,6 +9,7 @@ import { Evaluation } from "./Evaluation";
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 import { Searches } from "./Searches";
+import { Watchlists } from "./Watchlists";
 import { Settings } from "./Settings";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -133,21 +134,24 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps" | "searches" | "companies" | "drafts" | "evaluation" | "settings";
+type Section = "profile" | "icps" | "searches" | "companies" | "watchlists" | "drafts" | "evaluation" | "settings";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "icps", label: "ICPs", icon: Target },
   { id: "searches", label: "Search", icon: Search },
   { id: "companies", label: "Companies", icon: Building2 },
+  { id: "watchlists", label: "Watchlists", icon: Eye },
   { id: "drafts", label: "Drafts", icon: FileText },
   { id: "evaluation", label: "Evaluation", icon: ChartColumn },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
-  const [section, setSection] = useState<Section>("profile");
-  const [openCompanyId, setOpenCompanyId] = useState<number | undefined>();
+  // Digest emails link to /?company=<id>: open that Company.
+  const linked = Number(new URLSearchParams(window.location.search).get("company"));
+  const [section, setSection] = useState<Section>(linked > 0 ? "companies" : "profile");
+  const [openCompanyId, setOpenCompanyId] = useState<number | undefined>(linked > 0 ? linked : undefined);
 
   const pages: Record<Section, ReactNode> = {
     profile: <Profile />,
@@ -161,6 +165,14 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
       />
     ),
     companies: <Companies openId={openCompanyId} />,
+    watchlists: (
+      <Watchlists
+        onOpenCompany={(id) => {
+          setOpenCompanyId(id);
+          setSection("companies");
+        }}
+      />
+    ),
     drafts: <Drafts />,
     evaluation: <Evaluation />,
     settings: <Settings />,
