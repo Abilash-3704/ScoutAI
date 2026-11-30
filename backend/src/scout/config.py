@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     # verified Facts make a Company "low data".
     max_pages_per_company: int = 8
     page_cache_days: int = 7
+    # Research younger than this is reused as is (no fetching, no extraction); older research is
+    # re-fetched. "Dig deeper" ignores it and looks at this many extra pages.
+    research_reuse_days: int = 7
+    dig_deeper_extra_pages: int = 4
     low_data_min_facts: int = 3
     # Polite crawling: identifiable User-Agent and minimum seconds between requests to one domain.
     fetch_user_agent: str = "ScoutBot/1.0 (+https://github.com/Abilash-3704/ScoutAI)"

@@ -177,6 +177,7 @@ export function Companies({ openId }: { openId?: number }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [digging, setDigging] = useState(false);
 
   async function research(e: FormEvent) {
     e.preventDefault();
@@ -216,6 +217,26 @@ export function Companies({ openId }: { openId?: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openId]);
 
+  async function digDeeper() {
+    if (!company) return;
+    setDigging(true);
+    try {
+      const r = await fetch(`/api/v1/companies/${company.id}/dig-deeper`, { method: "POST" });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) {
+        toast.error(typeof body?.detail === "string" ? body.detail : "Could not dig deeper; try again", ERROR_TOAST);
+        return;
+      }
+      setShowUnverified(false);
+      setCompany(body as Company);
+      toast.success("Fresh research is in");
+    } catch {
+      toast.error("Could not reach the server; try again", ERROR_TOAST);
+    } finally {
+      setDigging(false);
+    }
+  }
+
   async function toggleUnverified(checked: boolean) {
     if (!company) return;
     setShowUnverified(checked);
@@ -241,6 +262,9 @@ export function Companies({ openId }: { openId?: number }) {
             <h2 className="text-xl">{company.name ?? company.domain}</h2>
             <span className="text-sm text-ink-soft">{company.domain}</span>
             {company.low_data && <Badge variant="secondary">low data</Badge>}
+            <Button type="button" variant="outline" className="ml-auto" disabled={digging} onClick={digDeeper}>
+              {digging ? "Digging..." : "Dig deeper"}
+            </Button>
           </div>
           {company.latest_match && (
             <Card>

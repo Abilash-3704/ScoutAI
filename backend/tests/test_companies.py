@@ -367,3 +367,107 @@ async def test_pages_linked_from_home_are_fetched_and_failures_tolerated(client,
     assert f"https://{d}/pages/investors" in fakes.fetcher.calls
     assert len(fakes.fetcher.calls) <= 8
     assert len(set(fakes.fetcher.calls)) == len(fakes.fetcher.calls)
+
+
+# Reuse window, content-hash skip and "dig deeper".
+
+
+def prompts_with_pages(fakes):
+    return sum(1 for p in fakes.llm.prompts if "=== PAGE" in p)
+
+
+async def test_research_inside_the_reuse_window_is_reused_and_outside_it_is_refetched(
+    client, fakes
+):
+    from datetime import timedelta
+
+    await signup(client, remember_me=True)
+    d = new_domain()
+    home = f"https://{d}/"
+    fakes.fetcher.pages[home] = HOME_TEXT
+    fakes.llm.responses.extend([llm_answer(), llm_answer()])
+
+    await research(client, d)
+    fakes.clock.set(fakes.clock.now() + timedelta(days=6, hours=23))
+    await research(client, d)
+    assert fakes.fetcher.calls.count(home) == 1
+    assert prompts_with_pages(fakes) == 1
+
+    fakes.clock.set(fakes.clock.now() + timedelta(days=2))
+    fakes.fetcher.pages[home] = HOME_TEXT + " We also opened a Paris office."
+    await research(client, d)
+    assert fakes.fetcher.calls.count(home) == 2
+    assert prompts_with_pages(fakes) == 2
+
+
+async def test_unchanged_page_content_skips_llm_extraction_and_keeps_facts(client, fakes):
+    from datetime import timedelta
+
+    await signup(client, remember_me=True)
+    d = new_domain()
+    home = f"https://{d}/"
+    fakes.fetcher.pages[home] = HOME_TEXT
+    fakes.llm.responses.append(
+        llm_answer(facts=[fact("founding_year", "2015", home, "Founded in 2015 in Berlin")])
+    )
+    first = (await research(client, d)).json()
+
+    fakes.clock.set(fakes.clock.now() + timedelta(days=20))
+    again = (await research(client, d)).json()
+
+    assert fakes.fetcher.calls.count(home) == 2  # re-fetched ...
+    assert prompts_with_pages(fakes) == 1  # ... but not re-extracted
+    assert [f["value"] for f in again["facts"]] == ["2015"]
+    assert again["last_researched_at"] != first["last_researched_at"]
+
+
+async def test_dig_deeper_fetches_fresh_extra_pages_and_shows_new_facts(client, fakes):
+    await signup(client)
+    d = new_domain()
+    home = f"https://{d}/"
+    fakes.fetcher.pages[home] = HOME_TEXT
+    company = (await research_with(client, fakes, d, llm_answer(
+        facts=[fact("founding_year", "2015", home, "Founded in 2015 in Berlin")]
+    ))).json()
+    # A page that did not exist at the first look.
+    fakes.fetcher.pages[f"https://{d}/about"] = "Acme has 200 customers worldwide."
+    fakes.llm.responses.append(
+        llm_answer(
+            facts=[
+                fact("founding_year", "2015", home, "Founded in 2015 in Berlin"),
+                fact("size_estimate", "200 customers", f"https://{d}/about",
+                     "Acme has 200 customers worldwide."),
+            ]
+        )
+    )
+
+    response = await client.post(f"/api/v1/companies/{company['id']}/dig-deeper")
+
+    assert response.status_code == 200
+    assert fakes.fetcher.calls.count(home) == 2  # fresh, inside the reuse window
+    assert {f["kind"] for f in response.json()["facts"]} == {"founding_year", "size_estimate"}
+
+
+async def research_with(client, fakes, domain, answer):
+    fakes.llm.responses.append(answer)
+    return await research(client, domain)
+
+
+async def test_dig_deeper_needs_login_and_a_known_company(client, fakes):
+    assert (await client.post("/api/v1/companies/1/dig-deeper")).status_code == 401
+    await signup(client)
+    assert (await client.post("/api/v1/companies/999999/dig-deeper")).status_code == 404
+
+
+async def test_dig_deeper_looks_at_more_pages_than_a_normal_research(client, fakes):
+    await signup(client)
+    d = new_domain()
+    for path in ["", "about", "product", "pricing", "careers", "team", "blog", "press", "news", "customers"]:
+        fakes.fetcher.pages[f"https://{d}/{path}"] = f"Page {path or 'home'} of Acme"
+    company = (await research_with(client, fakes, d, llm_answer())).json()
+    assert len(company["pages"]) == 8
+
+    fakes.llm.responses.append(llm_answer())
+    deeper = (await client.post(f"/api/v1/companies/{company['id']}/dig-deeper")).json()
+
+    assert len(deeper["pages"]) == 10
