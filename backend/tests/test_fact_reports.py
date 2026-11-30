@@ -107,3 +107,12 @@ async def test_the_report_rate_never_exceeds_one_when_a_reported_fact_is_not_sho
     assert after["facts_reported"] == before["facts_reported"] - 1  # it was shown before
     assert after["total"] == before["total"] - 1
     assert after["facts_reported"] <= after["facts_shown"]
+
+
+async def test_a_report_needs_no_body(client, fakes):
+    _, fact_id = await researched_fact(client, fakes)
+
+    response = await client.post(f"/api/v1/facts/{fact_id}/report")
+
+    assert response.status_code == 201, response.text
+    assert response.json()["reason"] == ""

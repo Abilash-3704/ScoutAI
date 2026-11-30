@@ -10,6 +10,7 @@ from pathlib import Path
 
 from scout.config import Settings
 from scout.db import make_engine, make_sessionmaker, run_migrations
+from scout.evaluation import METRICS
 from scout.evalrunner import app_state, propose_labels, run_eval
 from scout.jobs import InlineJobQueue
 from scout.wiring import build_dependencies
@@ -39,7 +40,7 @@ async def main(argv: list[str] | None = None) -> None:
         suite = args.suite or settings.evals_dir
         result = await run_eval(app, suite, llm=deps.llm if args.live else None)
         print(f"Run {result.id} ({result.mode}, {result.model}, {result.prompt_version})")
-        for name in ("fact_precision", "hallucination_rate", "freshness_accuracy", "claim_check_pass_rate"):
+        for name in METRICS:
             value = getattr(result, name)
             print(f"  {name}: {'n/a' if value is None else f'{value:.1%}'}")
     finally:

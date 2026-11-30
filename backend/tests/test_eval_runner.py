@@ -18,6 +18,7 @@ from test_auth import signup
 from scout.app import create_app
 from scout.companies import Company
 from scout.config import Settings
+from scout.evaluation import METRICS
 from scout.evalrunner import load_suite, propose_labels, run_eval
 from scout.testing.fakes import FakeLlmClient
 
@@ -318,8 +319,8 @@ def test_the_shipped_suite_has_twenty_to_thirty_fully_labelled_companies():
 
     assert 20 <= len(suite.companies) <= 30
     for company in suite.companies:
-        assert company["labels"]["facts"], company["domain"]
-        assert all(l["label"] in ("correct", "incorrect") for l in company["labels"]["facts"])
+        assert company.fact_labels, company.domain
+        assert all(l.label in ("correct", "incorrect") for l in company.fact_labels)
 
 
 async def test_the_shipped_suite_runs_offline_and_reports_every_metric(app):
@@ -327,10 +328,35 @@ async def test_the_shipped_suite_runs_offline_and_reports_every_metric(app):
 
     assert run.companies >= 20
     assert run.details["unlabelled_facts"] == 0
-    for metric in (
-        run.fact_precision,
-        run.hallucination_rate,
-        run.freshness_accuracy,
-        run.claim_check_pass_rate,
-    ):
+    for name in METRICS:
+        metric = getattr(run, name)
         assert metric is not None and 0 <= metric <= 1
+
+
+def test_score_company_counts_labelled_facts_signals_and_drafts():
+    from scout.evalrunner import (
+        CompanyFixture, FactLabel, Observed, ObservedFact, ObservedSignal, SignalLabel, score_company,
+    )
+
+    company = CompanyFixture(
+        domain="x.example", pages={}, recorded_extraction={}, missed=2, draft=None,
+        fact_labels=[FactLabel("location", "Berlin", "correct"), FactLabel("stage", "Series A", "incorrect")],
+        signal_labels=[SignalLabel("funding", "raised", "recent"), SignalLabel("hiring", "roles", None)],
+    )
+    observed = Observed(
+        facts=[
+            ObservedFact("location", "Berlin", "verified"),
+            ObservedFact("stage", "Series A", "unverified"),
+            ObservedFact("products", "Widgets", "verified"),
+            ObservedFact("size_estimate", "50", "rejected"),
+        ],
+        signals=[ObservedSignal("funding", "raised", "stale")],
+        claims_passed=True,
+    )
+
+    counts = score_company(company, observed)
+
+    assert (counts.facts_extracted, counts.rejected, counts.incorrect) == (4, 1, 1)
+    assert (counts.facts_shown, counts.scored, counts.correct, counts.unlabelled) == (2, 1, 1, 1)
+    assert (counts.signals_scored, counts.signals_right) == (1, 0)
+    assert (counts.drafts_checked, counts.drafts_passed, counts.missed) == (1, 1, 2)
