@@ -3,30 +3,10 @@ import { ERROR_TOAST } from "@/components/ui/sonner";
 import { useEffect, useState } from "react";
 
 import { Card } from "@/components/ui/card";
+import type { EvaluationData, MetricName } from "./api";
 import { PageHeader } from "./ui";
 
-type Run = {
-  id: number;
-  created_at: string;
-  mode: "replay" | "live";
-  model: string;
-  prompt_version: string;
-  companies: number;
-  fact_precision: number | null;
-  hallucination_rate: number | null;
-  freshness_accuracy: number | null;
-  claim_check_pass_rate: number | null;
-  details: { unlabelled_facts?: number };
-  configured_model: string;
-  configured_prompt_version: string;
-  needs_live_run: boolean;
-};
-
-type FactReports = { total: number; facts_reported: number; facts_shown: number; report_rate: number | null };
-
-type Evaluation = { latest: Run | null; history: Run[]; fact_reports: FactReports };
-
-const METRICS: { key: keyof Run; label: string; hint: string }[] = [
+const METRICS: { key: MetricName; label: string; hint: string }[] = [
   { key: "fact_precision", label: "Fact precision", hint: "Shown Facts that a human marked correct (goal: 95% or more)" },
   { key: "hallucination_rate", label: "Hallucination rate", hint: "Facts whose quote was not found on the page, or that a human labelled incorrect (lower is better)" },
   { key: "freshness_accuracy", label: "Signal freshness accuracy", hint: "Signals labelled recent or stale correctly" },
@@ -39,7 +19,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The Evaluation page: how well Scout's research does on the labelled test set, run by run. */
 export function Evaluation() {
-  const [data, setData] = useState<Evaluation | null>(null);
+  const [data, setData] = useState<EvaluationData | null>(null);
 
   useEffect(() => {
     fetch("/api/v1/evaluation")
@@ -82,7 +62,7 @@ export function Evaluation() {
             {METRICS.map(({ key, label, hint }) => (
               <Card key={key} className="flex flex-col gap-1">
                 <span className="text-sm text-ink-soft">{label}</span>
-                <span className="text-2xl font-bold tracking-tight-head">{percent(latest[key] as number | null)}</span>
+                <span className="text-2xl font-bold tracking-tight-head">{percent(latest[key])}</span>
                 <span className="text-xs text-ink-soft">{hint}</span>
               </Card>
             ))}

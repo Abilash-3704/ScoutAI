@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
 import { Building2, ChartColumn, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
@@ -149,6 +149,23 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
   const [section, setSection] = useState<Section>("profile");
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>();
 
+  const pages: Record<Section, ReactNode> = {
+    profile: <Profile />,
+    icps: <Icps />,
+    searches: (
+      <Searches
+        onOpenCompany={(id) => {
+          setOpenCompanyId(id);
+          setSection("companies");
+        }}
+      />
+    ),
+    companies: <Companies openId={openCompanyId} />,
+    drafts: <Drafts />,
+    evaluation: <Evaluation />,
+    settings: <Settings />,
+  };
+
   useEffect(() => {
     fetch("/api/v1/health")
       .then((r) => {
@@ -198,7 +215,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches onOpenCompany={(id) => { setOpenCompanyId(id); setSection("companies"); }} /> : section === "settings" ? <Settings /> : section === "drafts" ? <Drafts /> : section === "evaluation" ? <Evaluation /> : <Companies openId={openCompanyId} />}</div>
+        <div className="max-w-3xl">{pages[section]}</div>
       </main>
     </div>
   );
