@@ -86,3 +86,17 @@ class Settings(BaseSettings):
     max_open_roles: int = 50
     # Optional GitHub token (plain GITHUB_TOKEN) for a higher API rate limit; public data only.
     github_token: str | None = Field(default=None, validation_alias="GITHUB_TOKEN")
+    # Watchlists: how often the scheduler re-researches watchlisted Companies (fresh fetches) and
+    # emails each user a digest of their new Signals. The worker checks every few minutes
+    # whether this much time has passed since the last run.
+    watchlist_refresh_interval_hours: float = 24 * 7
+    # Digest email over SMTP. Locally this is Mailpit (docker compose): mail on 1025, inbox at
+    # http://localhost:8025. Set SCOUT_SMTP_STARTTLS=true and credentials for a real relay.
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_starttls: bool = False
+    smtp_from: str = "Scout <scout@localhost>"
+    # Where the web app is served; digest emails link to Accounts here.
+    public_url: str = "http://localhost:3000"

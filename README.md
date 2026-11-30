@@ -32,3 +32,10 @@ cd ../web && pnpm install && pnpm test
 ```
 
 Override connection strings with `SCOUT_DATABASE_URL` / `SCOUT_REDIS_URL`.
+
+Watchlists: the worker re-researches watchlisted Companies every
+`SCOUT_WATCHLIST_REFRESH_INTERVAL_HOURS` (default 168 = weekly) and emails a digest of new
+Signals over SMTP (`SCOUT_SMTP_HOST`, `SCOUT_SMTP_PORT`, `SCOUT_SMTP_USERNAME`,
+`SCOUT_SMTP_PASSWORD`, `SCOUT_SMTP_STARTTLS`, `SCOUT_SMTP_FROM`; digest links use
+`SCOUT_PUBLIC_URL`). Locally, Mailpit catches the mail: open http://localhost:8025. The
+Watchlists page has a "Refresh now" button that runs the job for your own watchlists at once.

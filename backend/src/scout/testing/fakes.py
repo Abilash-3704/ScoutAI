@@ -111,6 +111,19 @@ class FakeCrmConnector:
         return self.companies.setdefault(domain, f"crm-{len(self.companies) + 1}")
 
 
+class FakeMailer:
+    """Collects mail instead of sending it. `fail` makes every send raise."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+        self.fail = False
+
+    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+        if self.fail:
+            raise ConnectionError("SMTP is down")
+        self.sent.append({"to": to, "subject": subject, "text": text, "html": html})
+
+
 class FixedClock:
     def __init__(self, now: datetime | None = None) -> None:
         self._now = now or datetime(2026, 1, 1, tzinfo=UTC)

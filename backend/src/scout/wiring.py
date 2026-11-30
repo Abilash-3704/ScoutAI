@@ -13,6 +13,7 @@ from scout.github import HttpGitHub
 from scout.jobboards import HttpJobBoard
 from scout.jobs import JobQueue
 from scout.llm import build_llm
+from scout.mailer import SmtpMailer
 from scout.search_providers import build_search_provider
 
 
@@ -46,4 +47,5 @@ def build_dependencies(settings: Settings, queue: JobQueue) -> Dependencies:
         jobboards=HttpJobBoard(httpx.AsyncClient(timeout=15)),
         github=HttpGitHub(httpx.AsyncClient(timeout=15), settings.github_token),
         feeds=HttpFeedReader(httpx.AsyncClient(timeout=15, follow_redirects=True)),
+        mailer=SmtpMailer(settings),
     )
