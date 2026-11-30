@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, expect, test, vi } from "vitest";
 import { DraftPanel } from "./DraftPanel";
 import { Drafts } from "./Drafts";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -63,7 +63,7 @@ function stubApi(routes: Record<string, unknown>, lists: Record<string, unknown>
 
 test("generating a Sequence shows each step with its day", async () => {
   const requests = stubApi({ "POST /api/v1/accounts/5/sequences": sequence });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.change(screen.getByLabelText("Contact role"), { target: { value: "CFO" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate sequence" }));
@@ -80,7 +80,7 @@ test("approving a Sequence posts the version of every step and marks them approv
     { "POST /api/v1/accounts/5/sequences/10/approve": approved },
     { "/api/v1/accounts/5/sequences": [sequence] },
   );
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Approve sequence" }));
 
@@ -96,7 +96,7 @@ test("a LinkedIn note is generated, shown without a subject, and can only be cop
   });
   const writeText = vi.fn(async () => {});
   vi.stubGlobal("navigator", { clipboard: { writeText } });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.change(screen.getByLabelText("Contact role"), { target: { value: "CFO" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate LinkedIn note" }));
@@ -131,7 +131,7 @@ test("the queue bulk-approves only the high-confidence pending drafts", async ()
     },
     { "/api/v1/drafts?status=pending": [flagged, solo] },
   );
-  renderWithToasts(<Drafts />);
+  renderWithToaster(<Drafts />);
 
   const button = await screen.findByRole("button", { name: "Approve 1 high-confidence draft" });
   fireEvent.click(button);

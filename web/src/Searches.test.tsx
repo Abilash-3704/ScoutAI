@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Searches } from "./Searches";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -68,7 +68,7 @@ function stubApi(searchStatus = "running", served: unknown[] | null = null) {
 
 test("a search starts from a plain-English query and matches fill in live", async () => {
   const requests = stubApi();
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
 
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -84,14 +84,14 @@ test("a search starts from a plain-English query and matches fill in live", asyn
 
   stream.emit("match", match({ id: 2, domain: "beta.example", status: "failed", error: "Research failed for this Company." }));
   stream.emit("done", { status: "completed", error: null });
-  expect((await screen.findByRole("status")).textContent).toContain("Done: 1 researched, 1 failed.");
+  expect(await screen.findByText("Done: 1 researched, 1 failed.", { exact: false })).toBeTruthy();
   expect(screen.getByText("Research failed for this Company.")).toBeTruthy();
   expect(stream.closed).toBe(true);
 });
 
 test("a search can start from a saved ICP", async () => {
   const requests = stubApi();
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
 
   fireEvent.change(await screen.findByLabelText("Or use an ICP"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -102,7 +102,7 @@ test("a search can start from a saved ICP", async () => {
 
 test("matches show their scores and explanation", async () => {
   stubApi();
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("acme.example");
@@ -121,7 +121,7 @@ test("sort and filter controls ask the server and show the matches it returns", 
   const requests = stubApi("running", [
     match({ id: 2, domain: "beta.example", status: "done", score: 90, fit_score: 80, timing_score: 100 }),
   ]);
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("acme.example");
@@ -154,7 +154,7 @@ test("the results page shows the filters Scout parsed from a plain-English query
     }
     return base(url, init);
   });
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
 
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -164,7 +164,7 @@ test("the results page shows the filters Scout parsed from a plain-English query
 
 test("a match that scores 0 is dropped from the list and counted as hidden in the done toast", async () => {
   stubApi();
-  renderWithToasts(<Searches />);
+  renderWithToaster(<Searches />);
 
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
@@ -178,13 +178,13 @@ test("a match that scores 0 is dropped from the list and counted as hidden in th
   expect(await screen.findByText("Beta")).toBeTruthy();
   expect(screen.queryByText("Acme")).toBeNull();
   expect(screen.queryByText("acme.example")).toBeNull();
-  expect((await screen.findByRole("status")).textContent).toContain("Done: 2 researched, 1 hidden with no fit or signals.");
+  expect(await screen.findByText("Done: 2 researched, 1 hidden with no fit or signals.", { exact: false })).toBeTruthy();
 });
 
 test("a match's name opens that company", async () => {
   stubApi();
   const opened: number[] = [];
-  renderWithToasts(<Searches onOpenCompany={(id) => opened.push(id)} />);
+  renderWithToaster(<Searches onOpenCompany={(id) => opened.push(id)} />);
   fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await screen.findByText("acme.example");

@@ -1,9 +1,16 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { FormEvent, useEffect, useState } from "react";
 
 import { AccountPanel } from "./AccountPanel";
 import { DraftPanel } from "./DraftPanel";
-import { useToast } from "./Toast";
-import { Badge, Button, Card, Field, Input, PageHeader } from "./ui";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Field, PageHeader } from "./ui";
 
 type Fact = {
   id: number;
@@ -94,7 +101,7 @@ function FactRow({ fact }: { fact: Fact }) {
         <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">
           {KIND_LABELS[fact.kind] ?? fact.kind}
         </span>
-        {fact.state === "unverified" && <Badge>unverified</Badge>}
+        {fact.state === "unverified" && <Badge variant="secondary">unverified</Badge>}
       </div>
       <p className="mt-0.5 text-sm font-medium">{fact.value}</p>
       <blockquote className="mt-1 border-l-2 border-line pl-3 text-sm text-ink-soft">
@@ -133,9 +140,9 @@ function SignalRow({ signal }: { signal: Signal }) {
         <span className="text-xs font-medium uppercase tracking-wide text-ink-soft">
           {SIGNAL_LABELS[signal.type] ?? signal.type}
         </span>
-        <Badge>{signal.strength}</Badge>
-        <Badge>{signal.recency}</Badge>
-        {signal.state === "unverified" && <Badge>unverified</Badge>}
+        <Badge variant="secondary">{signal.strength}</Badge>
+        <Badge variant="secondary">{signal.recency}</Badge>
+        {signal.state === "unverified" && <Badge variant="secondary">unverified</Badge>}
       </div>
       <p className="mt-0.5 text-sm font-medium">{signal.summary}</p>
       <blockquote className="mt-1 border-l-2 border-line pl-3 text-sm text-ink-soft">
@@ -192,7 +199,6 @@ export function Companies({ openId }: { openId?: number }) {
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
   const [busy, setBusy] = useState(false);
-  const toast = useToast();
 
   async function research(e: FormEvent) {
     e.preventDefault();
@@ -207,13 +213,13 @@ export function Companies({ openId }: { openId?: number }) {
       const body = await r.json().catch(() => null);
       if (!r.ok) {
         setCompany(null);
-        toast.error(typeof body?.detail === "string" ? body.detail : "Research failed; try again");
+        toast.error(typeof body?.detail === "string" ? body.detail : "Research failed; try again", ERROR_TOAST);
         return;
       }
       setCompany(body as Company);
     } catch {
       setCompany(null);
-      toast.error("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again", ERROR_TOAST);
     } finally {
       setBusy(false);
     }
@@ -225,7 +231,7 @@ export function Companies({ openId }: { openId?: number }) {
     fetch(`/api/v1/companies/${openId}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((body: Company) => current && setCompany(body))
-      .catch(() => current && toast.error("Could not open that company"));
+      .catch(() => current && toast.error("Could not open that company", ERROR_TOAST));
     return () => {
       current = false;
     };
@@ -237,7 +243,7 @@ export function Companies({ openId }: { openId?: number }) {
     setShowUnverified(checked);
     const r = await fetch(`/api/v1/companies/${company.id}${checked ? "?include_unverified=true" : ""}`);
     if (r.ok) setCompany((await r.json()) as Company);
-    else toast.error("Could not reload facts");
+    else toast.error("Could not reload facts", ERROR_TOAST);
   }
 
   return (
@@ -256,7 +262,7 @@ export function Companies({ openId }: { openId?: number }) {
           <div className="flex items-center gap-3">
             <h2 className="text-xl">{company.name ?? company.domain}</h2>
             <span className="text-sm text-ink-soft">{company.domain}</span>
-            {company.low_data && <Badge>low data</Badge>}
+            {company.low_data && <Badge variant="secondary">low data</Badge>}
           </div>
           {company.latest_match && (
             <Card>
@@ -280,15 +286,10 @@ export function Companies({ openId }: { openId?: number }) {
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-base font-bold">Profile</h3>
-              <label className="flex items-center gap-2 text-sm text-ink-soft">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-ink"
-                  checked={showUnverified}
-                  onChange={(e) => toggleUnverified(e.target.checked)}
-                />
+              <Label className="gap-2 font-normal text-ink-soft">
+                <Checkbox checked={showUnverified} onCheckedChange={(c) => toggleUnverified(c === true)} />
                 Show unverified ({company.unverified_count})
-              </label>
+              </Label>
             </div>
             {company.facts.length === 0 ? (
               <p className="text-sm text-ink-soft">No verified facts yet.</p>

@@ -71,8 +71,7 @@ test("a wrong password shows an error and stays on the login page", async () => 
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.co" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrongwrong" } });
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
-  const toast = await screen.findByRole("alert");
-  expect(toast.textContent).toContain("Invalid email or password");
+  expect(await screen.findByText("Invalid email or password", { exact: false })).toBeTruthy();
 });
 
 test("an unreachable API shows an error toast and no health text", async () => {
@@ -85,7 +84,7 @@ test("an unreachable API shows an error toast and no health text", async () => {
     }),
   );
   render(<App />);
-  expect((await screen.findByRole("alert")).textContent).toContain("Could not reach the API");
+  expect(await screen.findByText("Could not reach the API", { exact: false })).toBeTruthy();
   expect(screen.queryByText(/API: /)).toBeNull();
 });
 

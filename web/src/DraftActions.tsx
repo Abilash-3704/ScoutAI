@@ -1,8 +1,11 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { useState } from "react";
 
 import type { Draft } from "./DraftPanel";
-import { useToast } from "./Toast";
-import { Button, Field, Input } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field } from "./ui";
 
 const json = (payload?: unknown): RequestInit => ({
   method: "POST",
@@ -30,7 +33,6 @@ export function DraftActions({
   onChange: (d: Draft) => void;
   onContacted?: () => void;
 }) {
-  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -42,12 +44,12 @@ export function DraftActions({
     try {
       const r = await fetch(url, json(payload));
       if (!r.ok) {
-        toast.error((await errorDetail(r)) ?? fallback);
+        toast.error((await errorDetail(r)) ?? fallback, ERROR_TOAST);
         return;
       }
       done((await r.json()) as T);
     } catch {
-      toast.error("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again", ERROR_TOAST);
     } finally {
       setBusy(false);
     }
@@ -80,7 +82,7 @@ export function DraftActions({
       await navigator.clipboard.writeText(emailText(draft));
       toast.success("Copied to the clipboard");
     } catch {
-      toast.error("Could not copy; select the text and copy it by hand");
+      toast.error("Could not copy; select the text and copy it by hand", ERROR_TOAST);
     }
   }
 
@@ -91,13 +93,13 @@ export function DraftActions({
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">Approved (version {draft.approved_version ?? draft.version})</span>
-        <Button variant="secondary" onClick={copy}>
+        <Button variant="outline" onClick={copy}>
           Copy to clipboard
         </Button>
         {draft.account_status === "contacted" ? (
           <span className="text-sm text-ink-soft">Contacted</span>
         ) : (
-          <Button variant="secondary" disabled={busy} onClick={contacted}>
+          <Button variant="outline" disabled={busy} onClick={contacted}>
             Mark contacted
           </Button>
         )}
@@ -109,7 +111,7 @@ export function DraftActions({
         <Button disabled={busy} onClick={approve}>
           Approve
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={() => setRejecting((r) => !r)}>
+        <Button variant="outline" disabled={busy} onClick={() => setRejecting((r) => !r)}>
           Reject
         </Button>
       </div>

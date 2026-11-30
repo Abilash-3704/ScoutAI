@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DraftPanel } from "./DraftPanel";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -51,7 +51,7 @@ function stubApi(routes: Record<string, unknown>, existing: unknown[] = [base]) 
 test("a Draft can be edited inline and saving shows the new version", async () => {
   const edited = { ...base, version: 2, subject: "Hi CFO", body: "Acme builds payroll software for you." };
   const requests = stubApi({ "PUT /api/v1/accounts/5/drafts/1": edited });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hi CFO" } });
@@ -68,7 +68,7 @@ test("a Draft can be edited inline and saving shows the new version", async () =
 test("switching tone regenerates the Draft in that tone", async () => {
   const toned = { ...base, version: 2, tone: "formal", subject: "Formal hello" };
   const requests = stubApi({ "POST /api/v1/accounts/5/drafts/1/regenerate": toned });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Formal" }));
 
@@ -79,7 +79,7 @@ test("switching tone regenerates the Draft in that tone", async () => {
 test("older versions can be viewed from the history", async () => {
   const v2 = { ...base, version: 2, subject: "Second", body: "Second body." };
   stubApi({ "GET /api/v1/accounts/5/drafts/1/versions": [v2, base] }, [v2]);
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Version history" }));
 
@@ -94,7 +94,7 @@ test("generating Variants shows sibling Drafts for the slot", async () => {
   const v2 = { ...base, id: 2, subject: "Variant two" };
   const v3 = { ...base, id: 3, subject: "Variant three" };
   const requests = stubApi({ "POST /api/v1/accounts/5/drafts/1/variants": [v2, v3] });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Generate variants" }));
 
@@ -106,7 +106,7 @@ test("generating Variants shows sibling Drafts for the slot", async () => {
 
 test("subject suggestions can be picked into the edit form", async () => {
   stubApi({ "POST /api/v1/accounts/5/drafts/1/subjects": { subjects: ["Payroll, simplified", "Quick idea"] } });
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Suggest subjects" }));
   fireEvent.click(await screen.findByRole("button", { name: "Quick idea" }));

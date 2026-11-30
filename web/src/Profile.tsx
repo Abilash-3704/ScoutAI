@@ -1,7 +1,10 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { FormEvent, useEffect, useState } from "react";
 
-import { useToast } from "./Toast";
-import { Button, Field, PageHeader, Textarea } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Field, PageHeader } from "./ui";
 
 type ProfileValues = {
   what_you_sell: string;
@@ -21,13 +24,12 @@ const blank: ProfileValues = { what_you_sell: "", who_it_helps: "", key_benefits
 
 export function Profile() {
   const [values, setValues] = useState<ProfileValues>(blank);
-  const toast = useToast();
 
   useEffect(() => {
     fetch("/api/v1/profile")
       .then((r) => (r.ok ? (r.json() as Promise<ProfileValues>) : null))
       .then((body) => body && setValues(body))
-      .catch(() => toast.error("Could not load your profile"));
+      .catch(() => toast.error("Could not load your profile", ERROR_TOAST));
   }, [toast]);
 
   async function save(e: FormEvent) {
@@ -39,9 +41,9 @@ export function Profile() {
         body: JSON.stringify(values),
       });
       if (r.ok) toast.success("Profile saved");
-      else toast.error("Could not save your profile");
+      else toast.error("Could not save your profile", ERROR_TOAST);
     } catch {
-      toast.error("Could not save your profile");
+      toast.error("Could not save your profile", ERROR_TOAST);
     }
   }
 
