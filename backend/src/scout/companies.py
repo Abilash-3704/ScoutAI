@@ -164,7 +164,7 @@ async def _company_json(
 
 
 async def _gather_pages(
-    db, company: Company, app, *, dig_deeper: bool = False, fresh: bool = False
+    db, company: Company, app, *, dig_deeper: bool = False, refresh: bool = False
 ) -> tuple[list[Page], FetchedPage | None]:
     """Fetch (or reuse cached) pages. A page that fails or is blocked is skipped.
 
@@ -184,7 +184,7 @@ async def _gather_pages(
     async def get(url: str, kind: str, first: bool) -> None:
         nonlocal links, home
         page = await db.scalar(select(Page).where(Page.url == url))
-        if not (dig_deeper or fresh) and page is not None and page.fetched_at >= fresh_after:
+        if not (dig_deeper or refresh) and page is not None and page.fetched_at >= fresh_after:
             pages.append(page)
             return
         try:
@@ -228,7 +228,8 @@ async def research_company(
 ) -> Company:
     """Research a Company. Research inside the reuse window is returned as is; dig_deeper
     ignores the window and the page cache and looks at extra pages; refresh (the weekly
-    watchlist job) ignores them too but looks at the usual pages. Pages whose text is
+    watchlist job) ignores them too but looks at the usual pages. Only a research that found
+    enough (not low_data) is reused; the page cache keeps retrying a thin one cheap. Pages whose text is
     unchanged since the last extraction skip the LLM."""
     settings, deps = app.state.settings, app.state.deps
     thresholds = Thresholds(
@@ -244,12 +245,13 @@ async def research_company(
         elif (
             not (dig_deeper or refresh)
             and company.last_researched_at is not None
+            and not company.low_data  # a thin first pass (site down, nothing found) is retried
             and company.last_researched_at
             >= deps.clock.now() - timedelta(days=settings.research_reuse_days)
         ):
             return company
         pages, home = await _gather_pages(
-            db, company, app, dig_deeper=dig_deeper, fresh=refresh
+            db, company, app, dig_deeper=dig_deeper, refresh=refresh
         )
         previous_tech = await tech_names(db, company)
         by_url = {page.url: page for page in pages}
@@ -369,8 +371,12 @@ async def create_company(
     domain = normalize_domain(body.domain)
     if domain is None:
         raise HTTPException(status_code=422, detail="Enter a company domain such as acme.com")
+    from scout.accounts import _account  # accounts builds on companies
+
     company = await research_company(request.app, domain)
     async with request.app.state.db() as db:
+        await _account(db, user, company.id)  # researching a Company makes it known to you
+        await db.commit()
         return await _company_json(
             db,
             await db.get(Company, company.id),
@@ -404,8 +410,10 @@ async def get_company(
 
 @router.post("/{company_id}/dig-deeper")
 async def dig_deeper(company_id: int, request: Request, user: User = Depends(current_user)):
+    from scout.known import find_known_company  # known builds on companies
+
     async with request.app.state.db() as db:
-        company = await db.get(Company, company_id)
+        company = await find_known_company(db, user.id, company_id)
         if company is None:
             raise HTTPException(status_code=404, detail="Company not found")
         domain = company.domain

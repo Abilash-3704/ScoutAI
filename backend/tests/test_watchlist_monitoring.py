@@ -116,6 +116,7 @@ async def test_a_company_on_two_lists_alerts_once_and_each_user_gets_their_own_d
     await client.post(f"{URL}/{other_list['id']}/items", json={"company_id": company_id})
     await client.post("/api/v1/auth/logout")
     await signup(client, second)
+    await research(client, d)  # they researched it too, so it is theirs to watch
     mine = (await client.post(URL, json={"name": "Mine"})).json()
     await client.post(f"{URL}/{mine['id']}/items", json={"company_id": company_id})
 
@@ -215,3 +216,58 @@ async def test_the_scheduler_runs_once_per_configured_interval_on_a_fake_clock(f
 
 async def test_the_default_interval_is_a_week(fakes):
     assert Settings().watchlist_refresh_interval_hours == 24 * 7
+
+
+async def test_a_crashed_scheduled_run_is_retried_soon_not_a_week_later(fakes, monkeypatch):
+    import scout.monitoring as monitoring
+
+    fakes.clock.set(datetime(2026, 4, 1, tzinfo=UTC))
+    app, manager = await scheduled_app(fakes, watchlist_refresh_interval_hours=168)
+    async with app.state.db() as db:
+        await db.execute(text("delete from scheduler_runs"))
+        await db.commit()
+    runs = []
+    real = monitoring.run_watchlist_job
+
+    async def crash(app_, user_id=None):
+        runs.append("crash")
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(monitoring, "run_watchlist_job", crash)
+    try:
+        await run_due(app)
+    except RuntimeError:
+        pass
+    assert runs == ["crash"]
+
+    monkeypatch.setattr(monitoring, "run_watchlist_job", real)
+    assert await run_due(app) is True  # the claim was given back: no week-long wait
+    assert await run_due(app) is False
+    await manager.__aexit__(None, None, None)
+
+
+async def test_concurrent_digest_sends_email_each_alert_once(client, fakes):
+    import asyncio
+
+    from scout.monitoring import send_digests
+
+    address = email()
+    await signup(client, address)
+    d, _, _ = await watched_company(client, fakes)
+    change_page(fakes, d, f"{PAGE}{LAUNCH}.")
+    fakes.llm.responses.append(with_signals([funding_signal(d), launch_signal(d)]))
+    fakes.mailer.fail = True
+    await refresh(client)  # the alert is recorded, its email is not delivered
+    fakes.mailer.fail = False
+
+    original = fakes.mailer.send
+
+    async def slow_send(*args, **kwargs):
+        await asyncio.sleep(0.3)  # long enough for the second caller to arrive mid-send
+        await original(*args, **kwargs)
+
+    fakes.mailer.send = slow_send
+    app = client._transport.app
+    await asyncio.gather(send_digests(app), send_digests(app))
+
+    assert [m["to"] for m in fakes.mailer.sent].count(address) == 1

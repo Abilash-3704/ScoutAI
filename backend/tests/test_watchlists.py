@@ -84,3 +84,18 @@ async def test_watchlists_belong_to_their_user(client, fakes):
     assert added.status_code == 404
     assert (await client.delete(f"{URL}/{watchlist['id']}")).status_code == 404
     await new_list(client, "Priority")  # the same name is fine for another user
+
+
+async def test_a_company_the_user_never_met_cannot_be_watched_by_id_or_domain(client, fakes):
+    await signup(client)
+    company_id, domain = await make_company(client, fakes)  # researched by the first user
+    await switch_to_new_user(client)
+    watchlist = await new_list(client)
+    items = f"{URL}/{watchlist['id']}/items"
+
+    assert (await client.post(items, json={"company_id": company_id})).status_code == 404
+    assert (await client.post(items, json={"domain": domain})).status_code == 404
+
+    researched = await client.post("/api/v1/companies", json={"domain": domain})  # now they have
+    assert researched.status_code in (200, 201)
+    assert (await client.post(items, json={"domain": domain})).status_code == 201

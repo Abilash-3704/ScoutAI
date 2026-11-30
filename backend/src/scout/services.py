@@ -12,17 +12,22 @@ app, and a test pins this public surface.
 Searches matched it. Companies are shared research, so anything else stays invisible."""
 
 from dataclasses import dataclass
+from datetime import date
 
+from fastapi import FastAPI
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from scout import watchlists
 from scout.accounts import Account, AccountStatus, _account, _account_json
-from scout.companies import Company, _company_json, normalize_domain
+from scout.companies import Company, _company_json
 from scout.config import Settings
 from scout.db import SellerProfile, User
 from scout.drafts import TONES, _draft_json, _new_draft, accounts_csv, write_checked_email
 from scout.facts import Fact, displayable_filters
+from scout.known import find_known_company, known_company_ids
 from scout.llm import LlmError, LlmNotConfigured
+from scout.ports import Clock
 from scout.searches import Match, Search, latest_match_json
 from scout.signals import SIGNAL_TYPES, signals_json
 
@@ -36,22 +41,16 @@ class ServiceError(Exception):
 
 @dataclass
 class UserServices:
-    db: object  # async sessionmaker
+    db: async_sessionmaker[AsyncSession]
     settings: Settings
-    clock: object
+    clock: Clock
     user: User
-    app: object = None  # the FastAPI app: the drafting service reads its LLM client and settings
+    app: FastAPI | None = None  # the drafting service reads its LLM client and settings
 
     # --- shared helpers (write services reuse these) ---------------------------------------
 
     def _known_company_ids(self):
-        met = select(Account.company_id).where(Account.user_id == self.user.id)
-        matched = (
-            select(Match.company_id)
-            .join(Search, Search.id == Match.search_id)
-            .where(Search.user_id == self.user.id)
-        )
-        return met.union(matched)
+        return known_company_ids(self.user.id)
 
     async def _recent_searches_hint(self, db) -> str:
         rows = (
@@ -68,26 +67,12 @@ class UserServices:
         return f"Your most recent Searches: {listing}."
 
     async def _find_company(self, db, company: str) -> Company:
-        """Resolve a company id or domain to a Company this user knows."""
-        ref = company.strip()
-        row = None
-        if ref.isdigit():
-            row = await db.get(Company, int(ref))
-        else:
-            domain = normalize_domain(ref)
-            if domain is not None:
-                row = await db.scalar(select(Company).where(Company.domain == domain))
-        known = row is not None and (
-            await db.scalar(
-                select(Company.id).where(
-                    Company.id == row.id, Company.id.in_(self._known_company_ids())
-                )
-            )
-        )
-        if not known:
+        """Resolve a company id or domain to a Company this user knows (see `scout.known`)."""
+        row = await find_known_company(db, self.user.id, company)
+        if row is None:
             raise ServiceError(
-                f"No Account found for '{ref}'. Use search_accounts to list the user's Accounts "
-                "and pass a company_id or domain from its results."
+                f"No Account found for '{company.strip()}'. Use search_accounts to list the "
+                "user's Accounts and pass a company_id or domain from its results."
             )
         return row
 
@@ -176,12 +161,29 @@ class UserServices:
             return detail
 
     async def list_signals(
-        self, company: str | None = None, signal_type: str | None = None, limit: int = 50
+        self,
+        company: str | None = None,
+        signal_type: str | None = None,
+        limit: int = 50,
+        types: list[str] | None = None,
+        since: str | None = None,
     ) -> list[dict]:
-        if signal_type is not None and signal_type not in SIGNAL_TYPES:
+        """Verified Signals, newest first. `signal_type` (one) and `types` (several) combine;
+        `since` is an ISO date (YYYY-MM-DD): only Signals that happened on or after it."""
+        wanted = ([signal_type] if signal_type else []) + list(types or [])
+        unknown = [t for t in wanted if t not in SIGNAL_TYPES]
+        if unknown:
             raise ServiceError(
-                f"Unknown signal_type '{signal_type}'. Use one of: {', '.join(SIGNAL_TYPES)}."
+                f"Unknown signal type '{unknown[0]}'. Use any of: {', '.join(SIGNAL_TYPES)}."
             )
+        since_date = None
+        if since:
+            try:
+                since_date = date.fromisoformat(since.strip())
+            except ValueError:
+                raise ServiceError(
+                    f"since must be a date like 2026-01-31 (YYYY-MM-DD), not '{since}'."
+                ) from None
         limit = max(1, min(limit, MAX_LIMIT))
         async with self.db() as db:
             if company is not None:
@@ -199,8 +201,11 @@ class UserServices:
                 for signal in await signals_json(
                     db, row, False, self.clock.now(), self.settings
                 ):
-                    if signal_type is None or signal["type"] == signal_type:
-                        out.append({"company_id": row.id, "domain": row.domain, **signal})
+                    if wanted and signal["type"] not in wanted:
+                        continue
+                    if since_date and date.fromisoformat(signal["occurred_on"]) < since_date:
+                        continue
+                    out.append({"company_id": row.id, "domain": row.domain, **signal})
             out.sort(key=lambda s: s["occurred_on"], reverse=True)
             return out[:limit]
 
@@ -252,7 +257,8 @@ class UserServices:
             return await _draft_json(db, draft, row.id)
 
     async def add_to_watchlist(self, company: str, watchlist_id: int | None = None) -> dict:
-        """Put one of the user's Accounts on a watchlist (the default one when none is given)."""
+        """Put a Company the user knows (one of their Accounts, or found by their Searches) on a
+        watchlist (the default one when none is given)."""
         async with self.db() as db:
             row = await self._find_company(db, company)
             try:

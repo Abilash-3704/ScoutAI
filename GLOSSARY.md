@@ -81,5 +81,27 @@ _Avoid_: Send, publish
 ## Agent access
 
 **API token**:
-A personal secret a user creates in Settings so an agent can use Scout over MCP as that user. Shown once, stored only as a hash, revocable. Grants read tools only until write tools are added; it can never approve, mark contacted or sync.
+A personal secret a user creates in Settings so an agent can use Scout over MCP as that user. Shown once, stored only as a hash, revocable. Gives the agent the read tools plus three narrow writes: `draft_email` (saves a pending Draft), `add_to_watchlist` and `export_accounts`. It can never approve a Draft, mark an Account contacted or sync to a CRM.
 _Avoid_: Key, password, session
+
+## Monitoring
+
+**Watchlist**:
+A named list of Companies one user wants to be told about. Holds Companies (not Accounts); adding one needs a Company the user already knows (they have an Account for it or one of their Searches matched it). Adding a Company counts every Signal it already has as seen.
+_Avoid_: Favorites, tracking list
+
+**Signal alert**:
+A Signal on a watched Company that the user has not seen before, found when the Company is re-researched. Each alert is emailed once, in a Digest. A Signal is "the same one" across re-researches by a stable key, not by id.
+_Avoid_: Notification, trigger
+
+**Digest**:
+The one email per user that lists their new Signal alerts, grouped by Company, with a link to each Account and its latest Drafts. Sent after the weekly refresh or a manual refresh; an alert is marked delivered only after the email was accepted.
+_Avoid_: Newsletter, summary email
+
+**Dig deeper**:
+Re-researching one Company now with fresh page fetches and a few extra pages, ignoring the research reuse window. Only for a Company the user knows.
+_Avoid_: Refresh (that is the weekly watchlist re-research), deep research
+
+**Research reuse window**:
+How long (default 7 days) a finished research of a Company is returned as is instead of being fetched again, for whichever user asks. A thin research (low data) is never reused, so it is retried. Dig deeper and the weekly watchlist refresh ignore the window.
+_Avoid_: Cache, TTL

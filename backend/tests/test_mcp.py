@@ -184,6 +184,32 @@ async def test_list_signals_for_one_company_or_across_all_accounts(client, fakes
     assert (await call(client, token, "list_signals", signal_type="hiring"))[1] == []
 
 
+async def test_list_signals_filters_by_several_types_and_by_date(client, fakes):
+    token = await a_user_with_a_token(client)
+    await a_researched_company(client, fakes)  # one funding Signal, 2025-12-15
+
+    both = await call(client, token, "list_signals", types=["hiring", "funding"])
+    assert [s["type"] for s in both[1]] == ["funding"]
+    assert (await call(client, token, "list_signals", types=["hiring", "launch"]))[1] == []
+    assert (await call(client, token, "list_signals", signal_type="funding"))[1] != []
+
+    assert len((await call(client, token, "list_signals", since="2025-12-15"))[1]) == 1
+    assert (await call(client, token, "list_signals", since="2025-12-16"))[1] == []
+    is_error, message = await call(client, token, "list_signals", since="last week")
+    assert is_error and "since" in message and "YYYY-MM-DD" in message
+    is_error, message = await call(client, token, "list_signals", types=["funding", "bogus"])
+    assert is_error and "bogus" in message
+
+
+async def test_a_company_the_user_researched_themselves_is_theirs_to_read(client, fakes):
+    token = await a_user_with_a_token(client)
+    company_id, _ = await a_researched_company(client, fakes, with_search=False)
+
+    is_error, account = await call(client, token, "get_account", company=str(company_id))
+
+    assert not is_error and account["company_id"] == company_id
+
+
 async def test_a_revoked_token_stops_working_and_use_is_recorded(client):
     token = await a_user_with_a_token(client)
     assert (await rpc(client, token, "tools/list")).status_code == 200
