@@ -19,7 +19,7 @@ import { Field } from "./ui";
 type User = { id: number; email: string };
 
 function Wordmark() {
-  return <span className="text-xl font-bold tracking-tight-head">scout</span>;
+  return <span className="text-xl font-bold tracking-tight-head">ScoutAI</span>;
 }
 
 /** Static, decorative mock of Scout's own ICP list, shown beside the auth form. */
@@ -35,7 +35,7 @@ function AppPreview() {
       className="ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-tl-2xl border-4 border-r-0 border-b-0 border-ink bg-surface shadow-2xl"
     >
       <div className="w-40 shrink-0 border-r border-line p-4 text-sm">
-        <div className="mb-5 font-bold">scout</div>
+        <div className="mb-5 font-bold">ScoutAI</div>
         <div className="mb-1 flex items-center gap-2 rounded-field px-2 py-1.5 text-ink-soft">
           <UserRound size={14} /> Profile
         </div>
