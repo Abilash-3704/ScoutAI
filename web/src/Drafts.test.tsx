@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Drafts } from "./Drafts";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -43,7 +43,7 @@ function stubApi() {
 
 test("the queue lists pending drafts and approving posts the version shown", async () => {
   const requests = stubApi();
-  renderWithToasts(<Drafts />);
+  renderWithToaster(<Drafts />);
 
   expect(await screen.findByText("Acme")).toBeTruthy();
   expect(requests[0].url).toBe("/api/v1/drafts?status=pending");
@@ -57,7 +57,7 @@ test("the queue lists pending drafts and approving posts the version shown", asy
 
 test("rejecting needs a reason", async () => {
   const requests = stubApi();
-  renderWithToasts(<Drafts />);
+  renderWithToaster(<Drafts />);
   await screen.findByText("Acme");
 
   fireEvent.click(screen.getByRole("button", { name: "Reject" }));
@@ -74,7 +74,7 @@ test("an approved draft can be copied and the company marked contacted only by p
   const requests = stubApi();
   const writeText = vi.fn(async () => {});
   vi.stubGlobal("navigator", { clipboard: { writeText } });
-  renderWithToasts(<Drafts />);
+  renderWithToaster(<Drafts />);
   await screen.findByText("Acme");
   fireEvent.click(screen.getByRole("button", { name: "Approve" }));
   await screen.findByText(/Approved \(version 2\)/);

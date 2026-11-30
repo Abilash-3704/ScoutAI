@@ -1,9 +1,15 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { DraftActions } from "./DraftActions";
-import { useToast } from "./Toast";
-import { Badge, Button, Card, Field, Input, Textarea } from "./ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "./ui";
 
 type Claim = { text: string; source: string; fact_id: number | null; mapped: boolean };
 type DraftFact = { id: number; kind: string; value: string; source_url: string; evidence: string };
@@ -90,7 +96,6 @@ export function DraftCard({
   onChange: (d: Draft) => void;
   onVariants: (d: Draft[]) => void;
 }) {
-  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(draft.subject);
@@ -104,7 +109,7 @@ export function DraftCard({
     try {
       const r = await fetch(`${base(companyId, draft.id)}${path}`, init);
       if (!r.ok) {
-        toast.error((await errorDetail(r)) ?? fallback);
+        toast.error((await errorDetail(r)) ?? fallback, ERROR_TOAST);
         return;
       }
       done((await r.json()) as T);
@@ -153,11 +158,11 @@ export function DraftCard({
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge>{draft.contact_role}</Badge>
-        <Badge>Version {draft.version}</Badge>
-        {draft.tone && <Badge>{cap(draft.tone)} tone</Badge>}
-        {draft.step_day != null && <Badge>Day {draft.step_day}</Badge>}
-        {copyOnly && <Badge>Copy only</Badge>}
+        <Badge variant="secondary">{draft.contact_role}</Badge>
+        <Badge variant="secondary">Version {draft.version}</Badge>
+        {draft.tone && <Badge variant="secondary">{cap(draft.tone)} tone</Badge>}
+        {draft.step_day != null && <Badge variant="secondary">Day {draft.step_day}</Badge>}
+        {copyOnly && <Badge variant="secondary">Copy only</Badge>}
       </div>
       {editing ? (
         <div className="flex flex-col gap-2">
@@ -201,12 +206,12 @@ export function DraftCard({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!editing && !approved && (
-          <Button variant="secondary" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing(true)}>
             Edit
           </Button>
         )}
         {!approved && (
-          <Button variant="secondary" disabled={busy} onClick={() => retone()}>
+          <Button variant="outline" disabled={busy} onClick={() => retone()}>
             Regenerate
           </Button>
         )}
@@ -219,7 +224,7 @@ export function DraftCard({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant="secondary"
+          variant="outline"
           disabled={busy}
           onClick={() =>
             call<Draft[]>("/variants", post({ count: 2 }), "Could not write variants; try again", (ds) => {
@@ -232,7 +237,7 @@ export function DraftCard({
         </Button>
         {!copyOnly && (
           <Button
-            variant="secondary"
+            variant="outline"
             disabled={busy}
             onClick={() =>
               call<{ subjects: string[] }>("/subjects", post(), "Could not suggest subjects; try again", (j) =>
@@ -260,7 +265,7 @@ export function DraftCard({
           {ideas.map((s) => (
             <Button
               key={s}
-              variant="secondary"
+              variant="outline"
               onClick={() => {
                 setSubject(s);
                 setBody(draft.body);
@@ -301,7 +306,6 @@ function SequenceCard({
   onChange: (id: number, draft: Draft) => void;
   onVariants: (d: Draft[]) => void;
 }) {
-  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const pending = sequence.drafts.every((d) => (d.status ?? "pending") === "pending");
 
@@ -311,7 +315,7 @@ function SequenceCard({
       const versions = Object.fromEntries(sequence.drafts.map((d) => [String(d.id), d.version]));
       const r = await fetch(`/api/v1/accounts/${companyId}/sequences/${sequence.id}/approve`, post({ versions }));
       if (!r.ok) {
-        toast.error((await errorDetail(r)) ?? "Could not approve the sequence; try again");
+        toast.error((await errorDetail(r)) ?? "Could not approve the sequence; try again", ERROR_TOAST);
         return;
       }
       const done = (await r.json()) as Sequence;
@@ -351,7 +355,6 @@ export function DraftPanel({ companyId }: { companyId: number }) {
   const [sequences, setSequences] = useState<Sequence[]>([]);
   const [role, setRole] = useState("");
   const [busy, setBusy] = useState(false);
-  const toast = useToast();
 
   useEffect(() => {
     let live = true;
@@ -377,7 +380,7 @@ export function DraftPanel({ companyId }: { companyId: number }) {
     try {
       const r = await fetch(`/api/v1/accounts/${companyId}/${path}`, post({ contact_role: role.trim() }));
       if (!r.ok) {
-        toast.error((await errorDetail(r)) ?? fallback);
+        toast.error((await errorDetail(r)) ?? fallback, ERROR_TOAST);
         return;
       }
       done((await r.json()) as T);
@@ -412,7 +415,7 @@ export function DraftPanel({ companyId }: { companyId: number }) {
           Generate first email
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           disabled={busy || !role.trim()}
           onClick={() =>
             generate<Sequence>("sequences", "Could not write the sequence; try again", (s) => {
@@ -424,7 +427,7 @@ export function DraftPanel({ companyId }: { companyId: number }) {
           Generate sequence
         </Button>
         <Button
-          variant="secondary"
+          variant="outline"
           disabled={busy || !role.trim()}
           onClick={() =>
             generate<Draft>("linkedin-notes", "Could not write the note; try again", (d) => {

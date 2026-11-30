@@ -1,7 +1,13 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { FormEvent, useEffect, useState } from "react";
 
-import { useToast } from "./Toast";
-import { Alert, Badge, Button, Card, Chip, Field, Input, PageHeader, Textarea } from "./ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, Chip, Field, PageHeader } from "./ui";
 
 const SIGNALS = [
   "funding",
@@ -69,7 +75,6 @@ function Editor({
   );
   const [fit, setFit] = useState(String(icp.fit_weight));
   const [timing, setTiming] = useState(String(icp.timing_weight));
-  const toast = useToast();
   const total = Number(fit) + Number(timing);
   const weightsOk = Number.isInteger(Number(fit)) && Number.isInteger(Number(timing)) && total === 100;
 
@@ -91,11 +96,11 @@ function Editor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(edited),
       });
-      if (!r.ok) return toast.error(await errorMessage(r, "Could not save the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not save the ICP"), ERROR_TOAST);
       onSaved((await r.json()) as Icp);
       toast.success("ICP saved");
     } catch {
-      toast.error("Could not save the ICP");
+      toast.error("Could not save the ICP", ERROR_TOAST);
     }
   }
 
@@ -147,7 +152,7 @@ function Editor({
           <Button type="submit" disabled={!weightsOk || !name.trim()}>
             Save ICP
           </Button>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Close
           </Button>
         </div>
@@ -162,14 +167,13 @@ export function Icps() {
   const [justCreated, setJustCreated] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const toast = useToast();
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/icps")
       .then((r) => (r.ok ? (r.json() as Promise<Icp[]>) : null))
       .then((body) => body && setIcps(body))
-      .catch(() => toast.error("Could not load your ICPs"));
+      .catch(() => toast.error("Could not load your ICPs", ERROR_TOAST));
   }, [toast]);
 
   async function create(e: FormEvent) {
@@ -181,7 +185,7 @@ export function Icps() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description }),
       });
-      if (!r.ok) return toast.error(await errorMessage(r, "Could not create the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not create the ICP"), ERROR_TOAST);
       const created = (await r.json()) as Icp;
       setIcps((prev) => [...prev, created]);
       setEditingId(created.id);
@@ -189,7 +193,7 @@ export function Icps() {
       setName("");
       setDescription("");
     } catch {
-      toast.error("Could not create the ICP");
+      toast.error("Could not create the ICP", ERROR_TOAST);
     } finally {
       setCreating(false);
     }
@@ -198,12 +202,12 @@ export function Icps() {
   async function remove(icp: Icp) {
     try {
       const r = await fetch(`/api/v1/icps/${icp.id}`, { method: "DELETE" });
-      if (!r.ok) return toast.error(await errorMessage(r, "Could not delete the ICP"));
+      if (!r.ok) return toast.error(await errorMessage(r, "Could not delete the ICP"), ERROR_TOAST);
       setIcps((prev) => prev.filter((i) => i.id !== icp.id));
       if (editingId === icp.id) setEditingId(null);
       toast.success("ICP deleted");
     } catch {
-      toast.error("Could not delete the ICP");
+      toast.error("Could not delete the ICP", ERROR_TOAST);
     }
   }
 
@@ -250,7 +254,7 @@ export function Icps() {
                 <strong className="text-base font-semibold">{icp.name}</strong>
                 <div className="flex gap-2">
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     className="h-8 px-4"
                     onClick={() => {
                       setEditingId(icp.id);
@@ -272,8 +276,8 @@ export function Icps() {
                 <div className="bg-ink" style={{ width: `${icp.fit_weight}%` }} />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge>fit {icp.fit_weight}</Badge>
-                <Badge>timing {icp.timing_weight}</Badge>
+                <Badge variant="secondary">fit {icp.fit_weight}</Badge>
+                <Badge variant="secondary">timing {icp.timing_weight}</Badge>
                 {icp.filters.signals.map((s) => (
                   <span key={s} className="rounded-full border border-line px-2.5 py-0.5 text-xs">
                     {s}

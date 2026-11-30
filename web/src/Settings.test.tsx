@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { AccountPanel } from "./AccountPanel";
 import { Settings } from "./Settings";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -38,7 +38,7 @@ test("settings lists exclusions by kind, adds one and removes one", async () => 
     if (r.method === "POST") return { status: 201, body: { id: next++, ...r.body } };
     return { status: 204 };
   });
-  renderWithToasts(<Settings />);
+  renderWithToaster(<Settings />);
 
   expect(await screen.findByText("rival.com")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Add to industries"), { target: { value: "gambling" } });
@@ -59,11 +59,11 @@ test("settings shows the server's message when an entry is rejected", async () =
   stub((r) =>
     r.method === "GET" ? { body: [] } : { status: 422, body: { detail: "Enter a valid domain" } },
   );
-  renderWithToasts(<Settings />);
+  renderWithToaster(<Settings />);
   fireEvent.change(await screen.findByLabelText("Add to domains"), { target: { value: "x y" } });
   fireEvent.click(screen.getAllByRole("button", { name: "Add" })[1]);
 
-  expect((await screen.findByRole("alert")).textContent).toContain("Enter a valid domain");
+  expect(await screen.findByText("Enter a valid domain", { exact: false })).toBeTruthy();
 });
 
 const account = (over: Record<string, unknown> = {}) => ({
@@ -89,7 +89,7 @@ test("the account panel changes status and shows the activity history", async ()
           }),
         },
   );
-  renderWithToasts(<AccountPanel companyId={7} />);
+  renderWithToaster(<AccountPanel companyId={7} />);
 
   fireEvent.change(await screen.findByLabelText("Status"), { target: { value: "reviewing" } });
 
@@ -103,7 +103,7 @@ test("dismissing sends a reason from the fixed list and an optional note", async
       ? { body: account() }
       : { body: account({ status: "dismissed", dismissal_reason: "competitor" }) },
   );
-  renderWithToasts(<AccountPanel companyId={7} />);
+  renderWithToaster(<AccountPanel companyId={7} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
   fireEvent.change(screen.getByLabelText("Dismissal reason"), { target: { value: "competitor" } });

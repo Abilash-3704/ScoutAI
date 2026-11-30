@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DraftPanel } from "./DraftPanel";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -52,7 +52,7 @@ function stubApi(existing: unknown[] = []) {
 
 test("generating a draft posts the contact role and highlights each claim with its Fact and source", async () => {
   const requests = stubApi();
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   fireEvent.change(screen.getByLabelText("Contact role"), { target: { value: "CFO" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate first email" }));
@@ -67,7 +67,7 @@ test("generating a draft posts the contact role and highlights each claim with i
 
 test("claims that stayed unmapped after the rewrite are visibly flagged", async () => {
   stubApi([draft]);
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   const flagged = await screen.findByText("has 900 employees");
   expect(flagged.getAttribute("data-flagged")).toBe("true");
@@ -85,7 +85,7 @@ test("switching to another company drops the previous company's drafts", async (
       json: async () => (url.includes("/accounts/5/drafts") ? [draft] : url.includes("/accounts/6/drafts") ? [other] : []),
     })),
   );
-  const { rerender } = renderWithToasts(<DraftPanel companyId={5} />);
+  const { rerender } = renderWithToaster(<DraftPanel companyId={5} />);
   await screen.findByText("Payroll");
 
   rerender(<DraftPanel companyId={6} />);
@@ -96,7 +96,7 @@ test("switching to another company drops the previous company's drafts", async (
 
 test("an approved draft offers no edit or regenerate, so its approved text cannot drift", async () => {
   stubApi([{ ...draft, status: "approved", approved_version: 1, account_status: "approved" }]);
-  renderWithToasts(<DraftPanel companyId={5} />);
+  renderWithToaster(<DraftPanel companyId={5} />);
 
   await screen.findByText("Approved (version 1)");
 

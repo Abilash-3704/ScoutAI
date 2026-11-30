@@ -1,10 +1,14 @@
+import { toast } from "sonner";
+import { ERROR_TOAST } from "@/components/ui/sonner";
 import { useEffect, useState } from "react";
 
 import { DraftActions } from "./DraftActions";
 import { Highlighted } from "./DraftPanel";
 import type { Draft } from "./DraftPanel";
-import { useToast } from "./Toast";
-import { Badge, Button, Card, PageHeader } from "./ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageHeader } from "./ui";
 
 const FILTERS = [
   { value: "pending", label: "Pending" },
@@ -15,7 +19,6 @@ const FILTERS = [
 
 /** The Drafts queue: every Draft awaiting a decision, with approve, reject, copy and mark contacted. */
 export function Drafts() {
-  const toast = useToast();
   const [status, setStatus] = useState("pending");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
 
@@ -25,11 +28,11 @@ export function Drafts() {
     fetch(`/api/v1/drafts?status=${status}`)
       .then((r) => (r.ok ? (r.json() as Promise<Draft[]>) : Promise.reject(new Error(String(r.status)))))
       .then((d) => live && setDrafts(d))
-      .catch(() => live && (setDrafts([]), toast.error("Could not load the drafts; try again")));
+      .catch(() => live && (setDrafts([]), toast.error("Could not load the drafts; try again", ERROR_TOAST)));
     return () => {
       live = false;
     };
-  }, [status, toast]);
+  }, [status]);
 
   const [bulkBusy, setBulkBusy] = useState(false);
   const confident = (drafts ?? []).filter(
@@ -47,16 +50,16 @@ export function Drafts() {
         }),
       });
       if (!r.ok) {
-        toast.error("Could not approve the drafts; try again");
+        toast.error("Could not approve the drafts; try again", ERROR_TOAST);
         return;
       }
       const out = (await r.json()) as { approved: (Draft & { draft_id: number })[]; skipped: { reason: string }[] };
       const done = new Map(out.approved.map((d) => [d.draft_id, d]));
       setDrafts((all) => all && all.map((x) => (done.has(x.id) ? { ...x, ...done.get(x.id)! } : x)));
       toast.success(`Approved ${out.approved.length} ${out.approved.length === 1 ? "draft" : "drafts"}`);
-      if (out.skipped.length) toast.error(`${out.skipped.length} skipped: ${out.skipped[0].reason}`);
+      if (out.skipped.length) toast.error(`${out.skipped.length} skipped: ${out.skipped[0].reason}`, ERROR_TOAST);
     } catch {
-      toast.error("Could not reach the server; try again");
+      toast.error("Could not reach the server; try again", ERROR_TOAST);
     } finally {
       setBulkBusy(false);
     }
@@ -71,17 +74,15 @@ export function Drafts() {
       <PageHeader title="Drafts" />
       <div role="group" aria-label="Show" className="mb-4 flex gap-2">
         {FILTERS.map((f) => (
-          <button
+          <Button
             key={f.value}
-            type="button"
+            variant={status === f.value ? "default" : "outline"}
             aria-pressed={status === f.value}
             onClick={() => setStatus(f.value)}
-            className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-sm ${
-              status === f.value ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-ink"
-            }`}
+            className="h-auto px-3.5 py-1.5"
           >
             {f.label}
-          </button>
+          </Button>
         ))}
       </div>
       {status === "pending" && confident.length > 0 && (
@@ -103,10 +104,10 @@ export function Drafts() {
               <Card className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{d.company_name}</span>
-                  <Badge>{d.contact_role}</Badge>
-                  <Badge>Version {d.version}</Badge>
-                  {d.step_day != null && <Badge>Day {d.step_day}</Badge>}
-                  {d.copy_only && <Badge>Copy only</Badge>}
+                  <Badge variant="secondary">{d.contact_role}</Badge>
+                  <Badge variant="secondary">Version {d.version}</Badge>
+                  {d.step_day != null && <Badge variant="secondary">Day {d.step_day}</Badge>}
+                  {d.copy_only && <Badge variant="secondary">Copy only</Badge>}
                 </div>
                 {!d.copy_only && <span className="text-sm font-medium">{d.subject}</span>}
                 <Highlighted draft={d} />

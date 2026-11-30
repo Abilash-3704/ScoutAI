@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Icps } from "./Icps";
-import { renderWithToasts } from "./testUtils";
+import { renderWithToaster } from "./testUtils";
 
 afterEach(() => {
   cleanup();
@@ -71,7 +71,7 @@ async function createFromEnglish() {
 
 test("creating an ICP sends the plain English and shows the parsed filters for confirmation", async () => {
   const requests = stubIcpApi([]);
-  renderWithToasts(<Icps />);
+  renderWithToaster(<Icps />);
 
   await createFromEnglish();
 
@@ -85,26 +85,25 @@ test("creating an ICP sends the plain English and shows the parsed filters for c
   expect((screen.getByLabelText("Size") as HTMLInputElement).value).toBe("50-200 employees");
   expect((screen.getByLabelText("Stage") as HTMLInputElement).value).toBe("Series A");
   expect((screen.getByLabelText("Tech") as HTMLInputElement).value).toBe("Python");
-  expect((screen.getByLabelText("hiring") as HTMLInputElement).checked).toBe(true);
-  expect((screen.getByLabelText("funding") as HTMLInputElement).checked).toBe(true);
-  expect((screen.getByLabelText("launch") as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByLabelText("hiring").getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByLabelText("funding").getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByLabelText("launch").getAttribute("aria-checked")).toBe("false");
   expect((screen.getByLabelText("Fit weight") as HTMLInputElement).value).toBe("60");
   expect((screen.getByLabelText("Timing weight") as HTMLInputElement).value).toBe("40");
 });
 
 test("an API error on create (e.g. no API key configured) is shown to the user", async () => {
   stubIcpApi([], { status: 503, body: { detail: "No language model is configured. Set ANTHROPIC_API_KEY" } });
-  renderWithToasts(<Icps />);
+  renderWithToaster(<Icps />);
 
   await createFromEnglish();
 
-  const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("ANTHROPIC_API_KEY");
+  expect(await screen.findByText("ANTHROPIC_API_KEY", { exact: false })).toBeTruthy();
 });
 
 test("edited filters and weights are saved with a PUT", async () => {
   const requests = stubIcpApi([icp()]);
-  renderWithToasts(<Icps />);
+  renderWithToaster(<Icps />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit DACH fintech" }));
 
   fireEvent.change(screen.getByLabelText("Stage"), { target: { value: "Series B, Seed" } });
@@ -115,7 +114,7 @@ test("edited filters and weights are saved with a PUT", async () => {
   fireEvent.change(screen.getByLabelText("Timing weight"), { target: { value: "70" } });
   fireEvent.click(screen.getByRole("button", { name: "Save ICP" }));
 
-  expect((await screen.findByRole("status")).textContent).toContain("ICP saved");
+  expect(await screen.findByText("ICP saved", { exact: false })).toBeTruthy();
   const put = requests.find((r) => r.method === "PUT")!;
   expect(put.url).toBe("/api/v1/icps/1");
   expect(put.body).toEqual({
@@ -128,7 +127,7 @@ test("edited filters and weights are saved with a PUT", async () => {
 
 test("weights that do not add up to 100 block saving", async () => {
   const requests = stubIcpApi([icp()]);
-  renderWithToasts(<Icps />);
+  renderWithToaster(<Icps />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit DACH fintech" }));
 
   fireEvent.change(screen.getByLabelText("Fit weight"), { target: { value: "80" } });
@@ -140,7 +139,7 @@ test("weights that do not add up to 100 block saving", async () => {
 
 test("ICPs are listed and can be deleted", async () => {
   const requests = stubIcpApi([icp(), icp({ id: 2, name: "US devtools" })]);
-  renderWithToasts(<Icps />);
+  renderWithToaster(<Icps />);
   const list = await screen.findByRole("list", { name: "Your ICPs" });
   expect(within(list).getByText("US devtools")).toBeTruthy();
 

@@ -1,3 +1,5 @@
+import { toast } from "sonner";
+import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Building2, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
@@ -7,8 +9,12 @@ import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 import { Searches } from "./Searches";
 import { Settings } from "./Settings";
-import { ToastProvider, useToast } from "./Toast";
-import { Badge, Button, Field, Input } from "./ui";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field } from "./ui";
 
 type User = { id: number; email: string };
 
@@ -47,8 +53,8 @@ function AppPreview() {
                 <div className="bg-ink" style={{ width: `${r.fit}%` }} />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <Badge>fit {r.fit}</Badge>
-                <Badge>timing {r.timing}</Badge>
+                <Badge variant="secondary">fit {r.fit}</Badge>
+                <Badge variant="secondary">timing {r.timing}</Badge>
                 {r.signals.map((s) => (
                   <span key={s} className="rounded-full border border-line px-2 py-0.5 text-xs">
                     {s}
@@ -68,7 +74,6 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const toast = useToast();
   const label = mode === "login" ? "Log in" : "Sign up";
 
   async function submit(e: FormEvent) {
@@ -80,7 +85,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
     });
     const body = await r.json().catch(() => null);
     if (r.ok) return onAuthenticated(body as User);
-    toast.error(typeof body?.detail === "string" ? body.detail : "Check your email and password (8+ characters)");
+    toast.error(typeof body?.detail === "string" ? body.detail : "Check your email and password (8+ characters)", ERROR_TOAST);
   }
 
   return (
@@ -98,21 +103,16 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
             <Field label="Password">
               <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <label className="flex items-center gap-2 text-sm text-ink-soft">
-              <input
-                type="checkbox"
-                className="size-4 accent-ink"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-              />
+            <Label className="gap-2 font-normal text-ink-soft">
+              <Checkbox checked={rememberMe} onCheckedChange={(c) => setRememberMe(c === true)} />
               Remember me
-            </label>
+            </Label>
             <Button type="submit" className="h-12">
               {label}
             </Button>
           </form>
           <Button
-            variant="secondary"
+            variant="outline"
             className="mt-3 h-12 w-full"
             onClick={() => setMode(mode === "login" ? "signup" : "login")}
           >
@@ -144,7 +144,6 @@ const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
 ];
 
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
-  const toast = useToast();
   const [section, setSection] = useState<Section>("profile");
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>();
 
@@ -157,8 +156,8 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         }
         return r.ok ? r.json() : Promise.reject(new Error(String(r.status)));
       })
-      .catch(() => toast.error("Could not reach the API"));
-  }, [onUnauthorized, toast]);
+      .catch(() => toast.error("Could not reach the API", ERROR_TOAST));
+  }, [onUnauthorized]);
 
   async function logout() {
     await fetch("/api/v1/auth/logout", { method: "POST" });
@@ -173,25 +172,25 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {NAV.map(({ id, label, icon: Icon }) => (
-            <button
+            <Button
               key={id}
-              type="button"
+              variant="ghost"
               aria-current={section === id ? "page" : undefined}
               onClick={() => setSection(id)}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-field px-3 py-2 text-sm ${
+              className={`h-auto justify-start gap-2.5 rounded-field px-3 py-2 ${
                 section === id ? "bg-warm font-medium text-ink" : "text-ink-soft hover:bg-warm/60 hover:text-ink"
               }`}
             >
               <Icon size={16} strokeWidth={1.75} />
               {label}
-            </button>
+            </Button>
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-3 px-3">
           <p className="truncate text-xs text-ink-soft" title={user.email}>
             {user.email}
           </p>
-          <Button variant="secondary" className="h-9 self-start" onClick={logout}>
+          <Button variant="outline" className="h-9 self-start" onClick={logout}>
             <LogOut size={14} /> Log out
           </Button>
         </div>
@@ -223,8 +222,9 @@ function AppShell() {
 
 export function App() {
   return (
-    <ToastProvider>
+    <>
       <AppShell />
-    </ToastProvider>
+      <Toaster />
+    </>
   );
 }
