@@ -1,4 +1,4 @@
-"""The MCP endpoint (Streamable HTTP, bearer token) and its read-only tools.
+"""The MCP endpoint (Streamable HTTP, bearer token) and its tools (read tools and three guarded writes).
 Seam: HTTP JSON-RPC to /api/v1/mcp, in-process, with fakes at the ports."""
 
 import json
@@ -66,12 +66,19 @@ async def test_the_endpoint_needs_a_valid_bearer_token(client):
     assert (await rpc(client, "scout_nope", "tools/list")).status_code == 401
 
 
-async def test_exactly_three_read_only_tools_with_agent_friendly_descriptions(client):
+async def test_exactly_the_six_tools_with_agent_friendly_descriptions(client):
     token = await a_user_with_a_token(client)
     response = await rpc(client, token, "tools/list")
     tools = {t["name"]: t for t in response.json()["result"]["tools"]}
 
-    assert set(tools) == {"search_accounts", "get_account", "list_signals"}
+    assert set(tools) == {
+        "search_accounts",
+        "get_account",
+        "list_signals",
+        "draft_email",
+        "add_to_watchlist",
+        "export_accounts",
+    }
     for tool in tools.values():
         assert len(tool["description"]) > 80
         assert all("description" in p for p in tool["inputSchema"]["properties"].values())
@@ -217,6 +224,6 @@ async def test_a_real_mcp_client_can_connect_and_call_a_tool(client, fakes):
         transport = streamable_http_client("http://test" + MCP, http_client=http)
         async with Client(transport) as mcp_client:
             tools = await mcp_client.list_tools()
-            assert {t.name for t in tools.tools} == {"search_accounts", "get_account", "list_signals"}
+            assert len(tools.tools) == 6
             result = await mcp_client.call_tool("search_accounts", {})
             assert not result.is_error

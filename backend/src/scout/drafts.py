@@ -905,6 +905,33 @@ async def _approved_drafts(db, account) -> list[Draft]:
     return [d for d in drafts if d is not None and d.kind not in COPY_ONLY_KINDS]
 
 
+async def accounts_csv(db, user_id: int, entries: list[tuple[Company, float | None]]) -> str:
+    """CSV text for (Company, score) pairs: one row per approved Draft (an Account with none gets
+    one row with empty Draft columns). Shared by the REST export and the MCP export."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(CSV_COLUMNS)
+    for company, score in entries:
+        account = await db.scalar(
+            select(Account).where(Account.user_id == user_id, Account.company_id == company.id)
+        )
+        approved = await _approved_drafts(db, account) if account else []
+        head = [
+            company.name or company.domain,
+            company.domain,
+            account.status if account else AccountStatus.new.value,
+            score,
+        ]
+        for d in approved or [None]:
+            tail = (
+                [d.contact_role, d.kind, d.step_day or "", d.subject, d.body, d.version]
+                if d
+                else [""] * 6
+            )
+            writer.writerow([_cell(v) for v in head + tail])
+    return out.getvalue()
+
+
 @router.get("/searches/{search_id}/export.csv")
 async def export_search(search_id: int, request: Request, user: User = Depends(current_user)):
     """CSV of a Search's Accounts, one row per approved Draft (an Account with none gets one row
@@ -919,29 +946,9 @@ async def export_search(search_id: int, request: Request, user: User = Depends(c
                 .order_by(Match.id)
             )
         ).all()
-        out = io.StringIO()
-        writer = csv.writer(out, lineterminator="\r\n")
-        writer.writerow(CSV_COLUMNS)
-        for match, company in matches:
-            account = await db.scalar(
-                select(Account).where(Account.user_id == user.id, Account.company_id == company.id)
-            )
-            approved = await _approved_drafts(db, account) if account else []
-            head = [
-                company.name or company.domain,
-                company.domain,
-                account.status if account else AccountStatus.new.value,
-                match.score,
-            ]
-            for d in approved or [None]:
-                tail = (
-                    [d.contact_role, d.kind, d.step_day or "", d.subject, d.body, d.version]
-                    if d
-                    else [""] * 6
-                )
-                writer.writerow([_cell(v) for v in head + tail])
+        text = await accounts_csv(db, user.id, [(company, match.score) for match, company in matches])
     return Response(
-        out.getvalue(),
+        text,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="scout-search-{search.id}.csv"'},
     )

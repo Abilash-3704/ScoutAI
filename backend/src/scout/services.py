@@ -2,8 +2,11 @@
 
 `UserServices` is built per request around the authenticated user and calls the same domain code
 as the REST API, in-process. Every method is scoped to that user. A problem the caller can fix
-raises `ServiceError` with a message that says how (MCP shows it to the agent verbatim). Read-only
-for now; write services (drafts, watchlist, export) join here and reuse the same scoping helpers.
+raises `ServiceError` with a message that says how (MCP shows it to the agent verbatim).
+
+Writes are deliberately narrow: a pending Draft, a watchlist item, and a CSV export. There is no
+method here to approve a Draft, mark an Account contacted or sync to a CRM; Approval stays in the
+app, and a test pins this public surface.
 
 "Known" Companies are those this user has met: they have an Account for it, or one of their
 Searches matched it. Companies are shared research, so anything else stays invisible."""
@@ -12,10 +15,14 @@ from dataclasses import dataclass
 
 from sqlalchemy import select
 
-from scout.accounts import Account, AccountStatus, _account_json
+from scout import watchlists
+from scout.accounts import Account, AccountStatus, _account, _account_json
 from scout.companies import Company, _company_json, normalize_domain
 from scout.config import Settings
-from scout.db import User
+from scout.db import SellerProfile, User
+from scout.drafts import TONES, _draft_json, _new_draft, accounts_csv, write_checked_email
+from scout.facts import Fact, displayable_filters
+from scout.llm import LlmError, LlmNotConfigured
 from scout.searches import Match, Search, latest_match_json
 from scout.signals import SIGNAL_TYPES, signals_json
 
@@ -33,6 +40,7 @@ class UserServices:
     settings: Settings
     clock: object
     user: User
+    app: object = None  # the FastAPI app: the drafting service reads its LLM client and settings
 
     # --- shared helpers (write services reuse these) ---------------------------------------
 
@@ -92,10 +100,15 @@ class UserServices:
         search_id: int | None = None,
         limit: int = 20,
     ) -> list[dict]:
+        limit = max(1, min(limit, MAX_LIMIT))
+        return (await self._accounts(query, status, search_id))[:limit]
+
+    async def _accounts(
+        self, query: str | None, status: str | None, search_id: int | None
+    ) -> list[dict]:
         if status is not None and status not in {s.value for s in AccountStatus}:
             allowed = ", ".join(s.value for s in AccountStatus)
             raise ServiceError(f"Unknown status '{status}'. Use one of: {allowed}.")
-        limit = max(1, min(limit, MAX_LIMIT))
         async with self.db() as db:
             if search_id is not None:
                 search = await db.get(Search, search_id)
@@ -138,7 +151,7 @@ class UserServices:
                 )
             # Best match first; Companies without a score go last.
             found.sort(key=lambda a: (a["score"] is None, -(a["score"] or 0), a["company_id"]))
-            return found[:limit]
+            return found
 
     async def get_account(self, company: str) -> dict:
         """One Account with the Company's verified Facts and Signals. Never creates the Account."""
@@ -190,3 +203,93 @@ class UserServices:
                         out.append({"company_id": row.id, "domain": row.domain, **signal})
             out.sort(key=lambda s: s["occurred_on"], reverse=True)
             return out[:limit]
+
+    # --- write services (the only writes MCP gets) -----------------------------------------
+
+    async def draft_email(self, company: str, contact_role: str, tone: str | None = None) -> dict:
+        """Write a first email from the Company's verified Facts, claim-check it and save it as a
+        pending Draft in the app's Drafts queue. Approving it is the user's job, in the app."""
+        role = contact_role.strip()
+        if not role:
+            raise ServiceError(
+                "contact_role is required, e.g. 'CFO' or 'Head of People'. get_account lists "
+                "suggested contact roles."
+            )
+        if tone is not None and tone not in TONES:
+            raise ServiceError(f"Unknown tone '{tone}'. Use one of: {', '.join(TONES)}, or omit it.")
+        async with self.db() as db:
+            row = await self._find_company(db, company)
+            facts = list(
+                await db.scalars(
+                    select(Fact)
+                    .where(Fact.company_id == row.id, *displayable_filters(False))
+                    .order_by(Fact.id)
+                )
+            )
+            if not facts:
+                raise ServiceError(
+                    f"{row.domain} has no verified Facts yet, so there is nothing to write from. "
+                    "Research it in the Scout app first."
+                )
+            account = await _account(db, self.user, row.id)
+            profile = await db.get(SellerProfile, self.user.id)
+            try:
+                result = await write_checked_email(
+                    self.app,
+                    company_name=row.name or row.domain,
+                    role=role,
+                    profile=profile,
+                    facts=facts,
+                    tone=tone,
+                )
+            except LlmNotConfigured as e:
+                raise ServiceError(f"Drafting is unavailable: {e}") from None
+            except LlmError as e:
+                raise ServiceError(f"{e}. Nothing was saved; try again.") from None
+            draft = await _new_draft(db, account, role, result)
+            await db.commit()
+            await db.refresh(draft)
+            return await _draft_json(db, draft, row.id)
+
+    async def add_to_watchlist(self, company: str, watchlist_id: int | None = None) -> dict:
+        """Put one of the user's Accounts on a watchlist (the default one when none is given)."""
+        async with self.db() as db:
+            row = await self._find_company(db, company)
+            try:
+                item, added = await watchlists.add_company(
+                    db, self.user.id, self.clock.now(), watchlist_id=watchlist_id, company_id=row.id
+                )
+            except watchlists.WatchlistNotFound:
+                lists = await watchlists.list_watchlists(db, self.user.id)
+                known = "; ".join(f'#{w["id"]} "{w["name"]}"' for w in lists)
+                hint = (
+                    f"Your watchlists: {known}."
+                    if known
+                    else "You have none; omit watchlist_id to use the default watchlist."
+                )
+                raise ServiceError(f"Watchlist #{watchlist_id} was not found. {hint}") from None
+            except watchlists.WatchlistError as e:
+                raise ServiceError(str(e)) from None
+            await db.commit()
+            return {
+                "watchlist_id": item.watchlist_id,
+                "company_id": row.id,
+                "domain": row.domain,
+                "added": added,
+            }
+
+    async def export_accounts(
+        self, query: str | None = None, status: str | None = None, search_id: int | None = None
+    ) -> str:
+        """CSV text of the user's Accounts (the app's export columns; approved Drafts only)."""
+        accounts = await self._accounts(query, status, search_id)
+        async with self.db() as db:
+            by_id = {
+                c.id: c
+                for c in await db.scalars(
+                    select(Company).where(Company.id.in_([a["company_id"] for a in accounts]))
+                )
+            }
+            return await accounts_csv(
+                db, self.user.id, [(by_id[a["company_id"]], a["score"]) for a in accounts]
+            )
