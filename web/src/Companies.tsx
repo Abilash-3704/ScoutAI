@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { AccountPanel } from "./AccountPanel";
 import { DraftPanel } from "./DraftPanel";
@@ -187,7 +187,7 @@ function TechRow({ tech }: { tech: Tech }) {
   );
 }
 
-export function Companies() {
+export function Companies({ openId }: { openId?: number }) {
   const [domain, setDomain] = useState("");
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
@@ -218,6 +218,19 @@ export function Companies() {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (openId === undefined) return;
+    let current = true;
+    fetch(`/api/v1/companies/${openId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((body: Company) => current && setCompany(body))
+      .catch(() => current && toast.error("Could not open that company"));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
 
   async function toggleUnverified(checked: boolean) {
     if (!company) return;

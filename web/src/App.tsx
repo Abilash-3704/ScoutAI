@@ -146,6 +146,7 @@ const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
   const toast = useToast();
   const [section, setSection] = useState<Section>("profile");
+  const [openCompanyId, setOpenCompanyId] = useState<number | undefined>();
 
   useEffect(() => {
     fetch("/api/v1/health")
@@ -196,7 +197,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches /> : section === "settings" ? <Settings /> : section === "drafts" ? <Drafts /> : <Companies />}</div>
+        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches onOpenCompany={(id) => { setOpenCompanyId(id); setSection("companies"); }} /> : section === "settings" ? <Settings /> : section === "drafts" ? <Drafts /> : <Companies openId={openCompanyId} />}</div>
       </main>
     </div>
   );

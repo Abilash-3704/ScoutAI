@@ -180,3 +180,16 @@ test("a match that scores 0 is dropped from the list and counted as hidden in th
   expect(screen.queryByText("acme.example")).toBeNull();
   expect((await screen.findByRole("status")).textContent).toContain("Done: 2 researched, 1 hidden with no fit or signals.");
 });
+
+test("a match's name opens that company", async () => {
+  stubApi();
+  const opened: number[] = [];
+  renderWithToasts(<Searches onOpenCompany={(id) => opened.push(id)} />);
+  fireEvent.change(screen.getByLabelText("Who are you looking for?"), { target: { value: "fintechs" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  await screen.findByText("acme.example");
+
+  FakeEventSource.last!.emit("match", match({ status: "done", name: "Acme", company_id: 42 }));
+  fireEvent.click(await screen.findByRole("button", { name: "Acme" }));
+  expect(opened).toEqual([42]);
+});

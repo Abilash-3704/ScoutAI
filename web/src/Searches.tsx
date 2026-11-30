@@ -80,7 +80,7 @@ const STATUS_LABELS: Record<Match["status"], string> = {
   failed: "Failed",
 };
 
-export function Searches() {
+export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number) => void } = {}) {
   const [query, setQuery] = useState("");
   const [count, setCount] = useState("20");
   const [icpId, setIcpId] = useState("");
@@ -297,7 +297,13 @@ export function Searches() {
               <li key={m.id}>
                 <Card>
                   <div className="flex items-center gap-3">
-                    <span className="font-medium">{m.name ?? m.domain}</span>
+                    {onOpenCompany ? (
+                      <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => onOpenCompany(m.company_id)}>
+                        {m.name ?? m.domain}
+                      </button>
+                    ) : (
+                      <span className="font-medium">{m.name ?? m.domain}</span>
+                    )}
                     {m.name && <span className="text-sm text-ink-soft">{m.domain}</span>}
                     <Badge>{STATUS_LABELS[m.status]}</Badge>
                     {m.low_data && m.status === "done" && <Badge>low data</Badge>}
