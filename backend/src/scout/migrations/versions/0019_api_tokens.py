@@ -1,14 +1,14 @@
 """personal API tokens
 
-Revision ID: 0018_api_tokens
-Revises: 0017_evaluation
+Revision ID: 0019_api_tokens
+Revises: 0018_extraction_hash
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0018_api_tokens"
-down_revision = "0017_evaluation"
+revision = "0019_api_tokens"
+down_revision = "0018_extraction_hash"
 branch_labels = None
 depends_on = None
 
