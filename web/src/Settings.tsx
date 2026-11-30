@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ApiTokens } from "./ApiTokens";
 import { Field, PageHeader } from "./ui";
 
 type Entry = { id: number; kind: "company" | "domain" | "industry"; value: string };
@@ -90,6 +91,7 @@ export function Settings() {
             </form>
           </Card>
         ))}
+        <ApiTokens />
       </div>
     </section>
   );
