@@ -92,9 +92,9 @@ test("the account panel changes status and shows the activity history", async ()
   );
   renderWithToaster(<AccountPanel companyId={7} />);
 
-  fireEvent.change(await screen.findByLabelText("Status"), { target: { value: "reviewing" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Reviewing" }));
 
-  expect(await screen.findByText("Status new to reviewing")).toBeTruthy();
+  expect(await screen.findByText("Moved from new to reviewing")).toBeTruthy();
   expect(requests[requests.length - 1]).toMatchObject({ method: "PATCH", url: "/api/v1/accounts/7", body: { status: "reviewing" } });
 });
 
@@ -106,10 +106,10 @@ test("dismissing sends a reason from the fixed list and an optional note", async
   );
   renderWithToaster(<AccountPanel companyId={7} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-  fireEvent.change(screen.getByLabelText("Dismissal reason"), { target: { value: "competitor" } });
-  fireEvent.change(screen.getByLabelText("Dismissal note (optional)"), { target: { value: "sells payroll" } });
-  fireEvent.click(screen.getByRole("button", { name: "Confirm dismissal" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Not a fit" }));
+  fireEvent.change(screen.getByLabelText("Why is it not a fit?"), { target: { value: "competitor" } });
+  fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "sells payroll" } });
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss company" }));
 
   await waitFor(() =>
     expect(requests[requests.length - 1]).toMatchObject({
@@ -118,5 +118,5 @@ test("dismissing sends a reason from the fixed list and an optional note", async
       body: { reason: "competitor", note: "sells payroll" },
     }),
   );
-  expect((await screen.findAllByText("competitor")).length).toBeGreaterThan(0);
+  expect(await screen.findByText("You dismissed this company")).toBeTruthy();
 });
