@@ -1,0 +1,137 @@
+{
+  "domain": "northwind-freight.example",
+  "pages": {
+    "https://northwind-freight.example/": "Northwind Freight builds freight tracking software for regional carriers. Our flagship product, Northwind Core, replaces spreadsheets and manual follow-ups.",
+    "https://northwind-freight.example/about": "About Northwind Freight. Northwind Freight was founded in 2016 in Rotterdam. We are headquartered in Rotterdam with a team of 45 people.",
+    "https://northwind-freight.example/blog": "Northwind Freight announced a $12M Series A round led by Harbor Ventures on 2025-11-20. Northwind Freight launched live container ETAs on 2025-12-08."
+  },
+  "recorded_extraction": {
+    "name": "Northwind Freight",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Freight tracking software for regional carriers",
+        "source_url": "https://northwind-freight.example/",
+        "evidence": "Northwind Freight builds freight tracking software for regional carriers"
+      },
+      {
+        "kind": "products",
+        "value": "Northwind Core",
+        "source_url": "https://northwind-freight.example/",
+        "evidence": "Our flagship product, Northwind Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2016",
+        "source_url": "https://northwind-freight.example/about",
+        "evidence": "founded in 2016 in Rotterdam"
+      },
+      {
+        "kind": "location",
+        "value": "Rotterdam",
+        "source_url": "https://northwind-freight.example/about",
+        "evidence": "headquartered in Rotterdam"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 45 people",
+        "source_url": "https://northwind-freight.example/about",
+        "evidence": "a team of 45 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $12M",
+        "date": "2025-11-20",
+        "source_url": "https://northwind-freight.example/blog",
+        "evidence": "Northwind Freight announced a $12M Series A round led by Harbor Ventures"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched live container ETAs",
+        "date": "2025-12-08",
+        "source_url": "https://northwind-freight.example/blog",
+        "evidence": "Northwind Freight launched live container ETAs"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Northwind Freight builds freight tracking software for regional carriers",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Northwind Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2016 in Rotterdam",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Rotterdam",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 45 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Northwind Freight announced a $12M Series A round led by Harbor Ventures",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Northwind Freight launched live container ETAs",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Northwind Freight announced a $12M Series A round led by Harbor Ventures",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Northwind Freight launched live container ETAs",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Northwind Freight builds freight tracking software and was founded in 2016. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds freight tracking software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Freight tracking software for regional carriers"
+        }
+      },
+      {
+        "text": "founded in 2016",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2016"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

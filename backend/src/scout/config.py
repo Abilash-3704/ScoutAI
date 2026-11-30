@@ -23,6 +23,15 @@ class Settings(BaseSettings):
         (p for p in (Path(__file__).resolve().parents[3] / "prompts", Path("/app/prompts")) if p.is_dir()),
         Path("prompts"),
     )
+    # Labelled eval suite (snapshotted pages + labels). Defaults to the repo's `evals/fixtures`.
+    evals_dir: Path = next(
+        (
+            p
+            for p in (Path(__file__).resolve().parents[3] / "evals" / "fixtures", Path("/app/evals/fixtures"))
+            if p.is_dir()
+        ),
+        Path("evals/fixtures"),
+    )
     # Anthropic API key (plain ANTHROPIC_API_KEY, no SCOUT_ prefix). Unset = ICP creation
     # returns a 503 telling the user to configure it.
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")

@@ -12,27 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field, PageHeader } from "./ui";
 
-type Fact = {
-  id: number;
-  kind: string;
-  value: string;
-  source_url: string;
-  evidence: string;
-  state: "verified" | "unverified";
-};
-
-type Signal = {
-  id: number;
-  type: string;
-  summary: string;
-  occurred_on: string;
-  source_url: string;
-  evidence: string;
-  state: "verified" | "unverified";
-  strength: "strong" | "moderate" | "weak";
-  recency: "recent" | "stale";
-  corroborations: { fact_id: number; source_url: string; evidence: string }[];
-};
+import type { Company, Fact, OpenRole, Signal, Tech } from "./api";
 
 const SIGNAL_LABELS: Record<string, string> = {
   funding: "Funding",
@@ -43,42 +23,6 @@ const SIGNAL_LABELS: Record<string, string> = {
   partnership: "Partnership",
   tech_change: "Tech change",
   award_event: "Award / event",
-};
-
-type OpenRole = {
-  id: number;
-  title: string;
-  location: string;
-  posting_url: string;
-  source_url: string;
-  evidence: string;
-};
-
-type Tech = { id: number; name: string; source_url: string; evidence: string };
-
-type Contact = { role: string; name: string | null; public_url: string | null; source_url: string | null };
-
-type LatestMatch = {
-  query: string;
-  icp_name: string | null;
-  score: number;
-  fit_score: number;
-  timing_score: number;
-  explanation: string;
-};
-
-type Company = {
-  latest_match: LatestMatch | null;
-  id: number;
-  domain: string;
-  name: string | null;
-  low_data: boolean;
-  facts: Fact[];
-  signals: Signal[];
-  open_roles: OpenRole[];
-  tech_stack: Tech[];
-  unverified_count: number;
-  suggested_contacts: Contact[];
 };
 
 const KIND_LABELS: Record<string, string> = {
@@ -93,6 +37,38 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 const safeHref = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
+
+/** Tell us a shown Fact is wrong. It is recorded and counted on the Evaluation page; the Fact stays as it is. */
+function ReportButton({ factId, label }: { factId: number; label: string }) {
+  const [sending, setSending] = useState(false);
+
+  async function report() {
+    setSending(true);
+    try {
+      const r = await fetch(`/api/v1/facts/${factId}/report`, { method: "POST" });
+      if (r.ok) toast.success("Thanks, we recorded your report");
+      else toast.error("Could not send your report", ERROR_TOAST);
+    } catch {
+      toast.error("Could not send your report", ERROR_TOAST);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div>
+      <Button
+        variant="ghost"
+        className="mt-1 h-auto px-0 py-0 text-xs text-ink-soft underline"
+        disabled={sending}
+        aria-label={`Report wrong fact: ${label}`}
+        onClick={report}
+      >
+        Report wrong fact
+      </Button>
+    </div>
+  );
+}
 
 function FactRow({ fact }: { fact: Fact }) {
   return (
@@ -115,6 +91,7 @@ function FactRow({ fact }: { fact: Fact }) {
       >
         {fact.source_url}
       </a>
+      <ReportButton factId={fact.id} label={fact.value} />
     </li>
   );
 }
@@ -149,6 +126,7 @@ function SignalRow({ signal }: { signal: Signal }) {
         &ldquo;{signal.evidence}&rdquo;
       </blockquote>
       <SourceLink url={signal.source_url} />
+      <ReportButton factId={signal.fact_id} label={signal.summary} />
       {signal.corroborations.length > 0 && (
         <div className="mt-1 text-xs text-ink-soft">
           <span>Also reported by</span>

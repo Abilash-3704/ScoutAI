@@ -1,0 +1,148 @@
+{
+  "domain": "harbor-legal-tech.example",
+  "pages": {
+    "https://harbor-legal-tech.example/": "Harbor Legal Tech builds contract review tools for in-house legal teams. Our flagship product, Harbor Core, replaces spreadsheets and manual follow-ups.",
+    "https://harbor-legal-tech.example/about": "About Harbor Legal Tech. Harbor Legal Tech was founded in 2020 in Singapore. We are headquartered in Singapore with a team of 48 people.",
+    "https://harbor-legal-tech.example/blog": "Harbor Legal Tech announced a $16M Series A round led by Merlion Partners on 2025-10-21. Harbor Legal Tech launched a clause library on 2025-11-18."
+  },
+  "recorded_extraction": {
+    "name": "Harbor Legal Tech",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Contract review tools for in-house legal teams",
+        "source_url": "https://harbor-legal-tech.example/",
+        "evidence": "Harbor Legal Tech builds contract review tools for in-house legal teams"
+      },
+      {
+        "kind": "products",
+        "value": "Harbor Core",
+        "source_url": "https://harbor-legal-tech.example/",
+        "evidence": "Our flagship product, Harbor Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2020",
+        "source_url": "https://harbor-legal-tech.example/about",
+        "evidence": "founded in 2020 in Singapore"
+      },
+      {
+        "kind": "location",
+        "value": "Singapore",
+        "source_url": "https://harbor-legal-tech.example/about",
+        "evidence": "headquartered in Singapore"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 48 people",
+        "source_url": "https://harbor-legal-tech.example/about",
+        "evidence": "a team of 48 people"
+      },
+      {
+        "kind": "target_customers",
+        "value": "Enterprise banks",
+        "source_url": "https://harbor-legal-tech.example/about",
+        "evidence": "headquartered in Singapore"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $16M",
+        "date": "2025-10-21",
+        "source_url": "https://harbor-legal-tech.example/blog",
+        "evidence": "Harbor Legal Tech announced a $16M Series A round led by Merlion Partners"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a clause library",
+        "date": "2025-11-18",
+        "source_url": "https://harbor-legal-tech.example/blog",
+        "evidence": "Harbor Legal Tech launched a clause library"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Harbor Legal Tech builds contract review tools for in-house legal teams",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Harbor Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2020 in Singapore",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Singapore",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 48 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Harbor Legal Tech announced a $16M Series A round led by Merlion Partners",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Harbor Legal Tech launched a clause library",
+        "label": "correct"
+      },
+      {
+        "kind": "target_customers",
+        "evidence": "headquartered in Singapore",
+        "label": "incorrect"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Harbor Legal Tech announced a $16M Series A round led by Merlion Partners",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Harbor Legal Tech launched a clause library",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Harbor Legal Tech builds contract review tools and was founded in 2020. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds contract review tools",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Contract review tools for in-house legal teams"
+        }
+      },
+      {
+        "text": "founded in 2020",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2020"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

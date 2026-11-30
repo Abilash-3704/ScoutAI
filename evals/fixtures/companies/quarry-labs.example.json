@@ -1,0 +1,144 @@
+{
+  "domain": "quarry-labs.example",
+  "pages": {
+    "https://quarry-labs.example/": "Quarry Labs builds geospatial analytics for mining firms. Our flagship product, Quarry Core, replaces spreadsheets and manual follow-ups.",
+    "https://quarry-labs.example/about": "About Quarry Labs. Quarry Labs was founded in 2014 in Perth. We are headquartered in Perth with a team of 80 people.",
+    "https://quarry-labs.example/blog": "Quarry Labs announced a $30M Series B round led by Outback Capital on 2024-03-12. Quarry Labs launched a drill planning tool on 2024-06-20."
+  },
+  "recorded_extraction": {
+    "name": "Quarry Labs",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Geospatial analytics for mining firms",
+        "source_url": "https://quarry-labs.example/",
+        "evidence": "Quarry Labs builds geospatial analytics for mining firms"
+      },
+      {
+        "kind": "products",
+        "value": "Quarry Core",
+        "source_url": "https://quarry-labs.example/",
+        "evidence": "Our flagship product, Quarry Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2014",
+        "source_url": "https://quarry-labs.example/about",
+        "evidence": "founded in 2014 in Perth"
+      },
+      {
+        "kind": "location",
+        "value": "Perth",
+        "source_url": "https://quarry-labs.example/about",
+        "evidence": "headquartered in Perth"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 80 people",
+        "source_url": "https://quarry-labs.example/about",
+        "evidence": "a team of 80 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series b of $30M",
+        "date": "2024-03-12",
+        "source_url": "https://quarry-labs.example/blog",
+        "evidence": "Quarry Labs announced a $30M Series B round led by Outback Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a drill planning tool",
+        "date": "2024-06-20",
+        "source_url": "https://quarry-labs.example/blog",
+        "evidence": "Quarry Labs launched a drill planning tool"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Quarry Labs builds geospatial analytics for mining firms",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Quarry Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2014 in Perth",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Perth",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 80 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Quarry Labs announced a $30M Series B round led by Outback Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Quarry Labs launched a drill planning tool",
+        "label": "correct"
+      }
+    ],
+    "missed": [
+      {
+        "kind": "target_customers",
+        "value": "mining firms",
+        "source_url": "https://quarry-labs.example/",
+        "evidence": "for mining firms"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Quarry Labs announced a $30M Series B round led by Outback Capital",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Quarry Labs launched a drill planning tool",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Quarry Labs builds geospatial analytics and was founded in 2014. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds geospatial analytics",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Geospatial analytics for mining firms"
+        }
+      },
+      {
+        "text": "founded in 2014",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2014"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

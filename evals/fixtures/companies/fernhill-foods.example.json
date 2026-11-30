@@ -1,0 +1,137 @@
+{
+  "domain": "fernhill-foods.example",
+  "pages": {
+    "https://fernhill-foods.example/": "Fernhill Foods builds supplier compliance software for grocery chains. Our flagship product, Fernhill Core, replaces spreadsheets and manual follow-ups.",
+    "https://fernhill-foods.example/about": "About Fernhill Foods. Fernhill Foods was founded in 2015 in Dublin. We are headquartered in Dublin with a team of 70 people.",
+    "https://fernhill-foods.example/blog": "Fernhill Foods announced a $9M Series A round led by Emerald Capital on 2025-05-28. Fernhill Foods launched an audit trail export on 2025-07-15."
+  },
+  "recorded_extraction": {
+    "name": "Fernhill Foods",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Supplier compliance software for grocery chains",
+        "source_url": "https://fernhill-foods.example/",
+        "evidence": "Fernhill Foods builds supplier compliance software for grocery chains"
+      },
+      {
+        "kind": "products",
+        "value": "Fernhill Core",
+        "source_url": "https://fernhill-foods.example/",
+        "evidence": "Our flagship product, Fernhill Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2015",
+        "source_url": "https://fernhill-foods.example/about",
+        "evidence": "founded in 2015 in Dublin"
+      },
+      {
+        "kind": "location",
+        "value": "Dublin",
+        "source_url": "https://fernhill-foods.example/about",
+        "evidence": "headquartered in Dublin"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 70 people",
+        "source_url": "https://fernhill-foods.example/about",
+        "evidence": "a team of 70 people"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $9M",
+        "date": "2025-05-28",
+        "source_url": "https://fernhill-foods.example/blog",
+        "evidence": "Fernhill Foods announced a $9M Series A round led by Emerald Capital"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched an audit trail export",
+        "date": "2025-07-15",
+        "source_url": "https://fernhill-foods.example/blog",
+        "evidence": "Fernhill Foods launched an audit trail export"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Fernhill Foods builds supplier compliance software for grocery chains",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Fernhill Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2015 in Dublin",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Dublin",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 70 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Fernhill Foods announced a $9M Series A round led by Emerald Capital",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Fernhill Foods launched an audit trail export",
+        "label": "correct"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Fernhill Foods announced a $9M Series A round led by Emerald Capital",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Fernhill Foods launched an audit trail export",
+        "expected_recency": "stale"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Fernhill Foods builds supplier compliance software and was founded in 2015. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds supplier compliance software",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Supplier compliance software for grocery chains"
+        }
+      },
+      {
+        "text": "founded in 2015",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2015"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

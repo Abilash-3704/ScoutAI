@@ -1,0 +1,148 @@
+{
+  "domain": "cobalt-grid.example",
+  "pages": {
+    "https://cobalt-grid.example/": "Cobalt Grid builds battery monitoring hardware for solar installers. Our flagship product, Cobalt Core, replaces spreadsheets and manual follow-ups.",
+    "https://cobalt-grid.example/about": "About Cobalt Grid. Cobalt Grid was founded in 2012 in Austin. We are headquartered in Austin with a team of 120 people.",
+    "https://cobalt-grid.example/blog": "Cobalt Grid announced a $45M Series C round led by Lone Star Growth on 2025-10-07. Cobalt Grid launched a home battery gateway on 2025-11-25."
+  },
+  "recorded_extraction": {
+    "name": "Cobalt Grid",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Battery monitoring hardware for solar installers",
+        "source_url": "https://cobalt-grid.example/",
+        "evidence": "Cobalt Grid builds battery monitoring hardware for solar installers"
+      },
+      {
+        "kind": "products",
+        "value": "Cobalt Core",
+        "source_url": "https://cobalt-grid.example/",
+        "evidence": "Our flagship product, Cobalt Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2012",
+        "source_url": "https://cobalt-grid.example/about",
+        "evidence": "founded in 2012 in Austin"
+      },
+      {
+        "kind": "location",
+        "value": "Austin",
+        "source_url": "https://cobalt-grid.example/about",
+        "evidence": "headquartered in Austin"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 120 people",
+        "source_url": "https://cobalt-grid.example/about",
+        "evidence": "a team of 120 people"
+      },
+      {
+        "kind": "target_customers",
+        "value": "Enterprise banks",
+        "source_url": "https://cobalt-grid.example/about",
+        "evidence": "headquartered in Austin"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series c of $45M",
+        "date": "2025-10-07",
+        "source_url": "https://cobalt-grid.example/blog",
+        "evidence": "Cobalt Grid announced a $45M Series C round led by Lone Star Growth"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a home battery gateway",
+        "date": "2025-11-25",
+        "source_url": "https://cobalt-grid.example/blog",
+        "evidence": "Cobalt Grid launched a home battery gateway"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Cobalt Grid builds battery monitoring hardware for solar installers",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Cobalt Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2012 in Austin",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Austin",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 120 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Cobalt Grid announced a $45M Series C round led by Lone Star Growth",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Cobalt Grid launched a home battery gateway",
+        "label": "correct"
+      },
+      {
+        "kind": "target_customers",
+        "evidence": "headquartered in Austin",
+        "label": "incorrect"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Cobalt Grid announced a $45M Series C round led by Lone Star Growth",
+        "expected_recency": "recent"
+      },
+      {
+        "type": "launch",
+        "evidence": "Cobalt Grid launched a home battery gateway",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Cobalt Grid builds battery monitoring hardware and was founded in 2012. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds battery monitoring hardware",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Battery monitoring hardware for solar installers"
+        }
+      },
+      {
+        "text": "founded in 2012",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2012"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}

@@ -1,10 +1,11 @@
 import { toast } from "sonner";
 import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Building2, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
+import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { Building2, ChartColumn, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
 import { Drafts } from "./Drafts";
+import { Evaluation } from "./Evaluation";
 import { Icps } from "./Icps";
 import { Profile } from "./Profile";
 import { Searches } from "./Searches";
@@ -132,7 +133,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps" | "searches" | "companies" | "drafts" | "settings";
+type Section = "profile" | "icps" | "searches" | "companies" | "drafts" | "evaluation" | "settings";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
@@ -140,12 +141,30 @@ const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "searches", label: "Search", icon: Search },
   { id: "companies", label: "Companies", icon: Building2 },
   { id: "drafts", label: "Drafts", icon: FileText },
+  { id: "evaluation", label: "Evaluation", icon: ChartColumn },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
   const [section, setSection] = useState<Section>("profile");
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>();
+
+  const pages: Record<Section, ReactNode> = {
+    profile: <Profile />,
+    icps: <Icps />,
+    searches: (
+      <Searches
+        onOpenCompany={(id) => {
+          setOpenCompanyId(id);
+          setSection("companies");
+        }}
+      />
+    ),
+    companies: <Companies openId={openCompanyId} />,
+    drafts: <Drafts />,
+    evaluation: <Evaluation />,
+    settings: <Settings />,
+  };
 
   useEffect(() => {
     fetch("/api/v1/health")
@@ -196,7 +215,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-3xl">{section === "profile" ? <Profile /> : section === "icps" ? <Icps /> : section === "searches" ? <Searches onOpenCompany={(id) => { setOpenCompanyId(id); setSection("companies"); }} /> : section === "settings" ? <Settings /> : section === "drafts" ? <Drafts /> : <Companies openId={openCompanyId} />}</div>
+        <div className="max-w-3xl">{pages[section]}</div>
       </main>
     </div>
   );

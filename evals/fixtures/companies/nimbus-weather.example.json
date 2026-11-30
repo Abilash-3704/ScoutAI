@@ -1,0 +1,148 @@
+{
+  "domain": "nimbus-weather.example",
+  "pages": {
+    "https://nimbus-weather.example/": "Nimbus Weather builds hyperlocal forecasting for farms. Our flagship product, Nimbus Core, replaces spreadsheets and manual follow-ups.",
+    "https://nimbus-weather.example/about": "About Nimbus Weather. Nimbus Weather was founded in 2018 in Denver. We are headquartered in Denver with a team of 42 people.",
+    "https://nimbus-weather.example/blog": "Nimbus Weather announced a $10M Series A round led by Front Range Ventures on 2024-09-24. Nimbus Weather launched a frost alert service on 2025-12-04."
+  },
+  "recorded_extraction": {
+    "name": "Nimbus Weather",
+    "facts": [
+      {
+        "kind": "description",
+        "value": "Hyperlocal forecasting for farms",
+        "source_url": "https://nimbus-weather.example/",
+        "evidence": "Nimbus Weather builds hyperlocal forecasting for farms"
+      },
+      {
+        "kind": "products",
+        "value": "Nimbus Core",
+        "source_url": "https://nimbus-weather.example/",
+        "evidence": "Our flagship product, Nimbus Core"
+      },
+      {
+        "kind": "founding_year",
+        "value": "2018",
+        "source_url": "https://nimbus-weather.example/about",
+        "evidence": "founded in 2018 in Denver"
+      },
+      {
+        "kind": "location",
+        "value": "Denver",
+        "source_url": "https://nimbus-weather.example/about",
+        "evidence": "headquartered in Denver"
+      },
+      {
+        "kind": "size_estimate",
+        "value": "about 42 people",
+        "source_url": "https://nimbus-weather.example/about",
+        "evidence": "a team of 42 people"
+      },
+      {
+        "kind": "target_customers",
+        "value": "Enterprise banks",
+        "source_url": "https://nimbus-weather.example/about",
+        "evidence": "headquartered in Denver"
+      }
+    ],
+    "signals": [
+      {
+        "type": "funding",
+        "summary": "Series a of $10M",
+        "date": "2024-09-24",
+        "source_url": "https://nimbus-weather.example/blog",
+        "evidence": "Nimbus Weather announced a $10M Series A round led by Front Range Ventures"
+      },
+      {
+        "type": "launch",
+        "summary": "Launched a frost alert service",
+        "date": "2025-12-04",
+        "source_url": "https://nimbus-weather.example/blog",
+        "evidence": "Nimbus Weather launched a frost alert service"
+      }
+    ],
+    "contacts": []
+  },
+  "labels": {
+    "facts": [
+      {
+        "kind": "description",
+        "evidence": "Nimbus Weather builds hyperlocal forecasting for farms",
+        "label": "correct"
+      },
+      {
+        "kind": "products",
+        "evidence": "Our flagship product, Nimbus Core",
+        "label": "correct"
+      },
+      {
+        "kind": "founding_year",
+        "evidence": "founded in 2018 in Denver",
+        "label": "correct"
+      },
+      {
+        "kind": "location",
+        "evidence": "headquartered in Denver",
+        "label": "correct"
+      },
+      {
+        "kind": "size_estimate",
+        "evidence": "a team of 42 people",
+        "label": "correct"
+      },
+      {
+        "kind": "funding",
+        "evidence": "Nimbus Weather announced a $10M Series A round led by Front Range Ventures",
+        "label": "correct"
+      },
+      {
+        "kind": "launch",
+        "evidence": "Nimbus Weather launched a frost alert service",
+        "label": "correct"
+      },
+      {
+        "kind": "target_customers",
+        "evidence": "headquartered in Denver",
+        "label": "incorrect"
+      }
+    ],
+    "missed": [],
+    "signals": [
+      {
+        "type": "funding",
+        "evidence": "Nimbus Weather announced a $10M Series A round led by Front Range Ventures",
+        "expected_recency": "stale"
+      },
+      {
+        "type": "launch",
+        "evidence": "Nimbus Weather launched a frost alert service",
+        "expected_recency": "recent"
+      }
+    ]
+  },
+  "draft": {
+    "body": "Hi, Nimbus Weather builds hyperlocal forecasting and was founded in 2018. We help finance teams save time.",
+    "claims": [
+      {
+        "text": "builds hyperlocal forecasting",
+        "source": "fact",
+        "fact": {
+          "kind": "description",
+          "value": "Hyperlocal forecasting for farms"
+        }
+      },
+      {
+        "text": "founded in 2018",
+        "source": "fact",
+        "fact": {
+          "kind": "founding_year",
+          "value": "2018"
+        }
+      },
+      {
+        "text": "We help finance teams save time",
+        "source": "profile"
+      }
+    ]
+  }
+}
