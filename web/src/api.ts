@@ -90,5 +90,19 @@ export type FactReportCounts = {
   report_rate: number | null;
 };
 
+/** One row of GET /api/v1/accounts: a researched Company with the user's Account and latest Match. */
+export type AccountRow = {
+  company_id: number;
+  name: string;
+  domain: string;
+  low_data: boolean;
+  status: "new" | "reviewing" | "approved" | "contacted" | "dismissed";
+  notes: string;
+  latest_match: { score: number; fit_score: number; timing_score: number } | null;
+  signal_count: number;
+  hottest_signal: { type: string; summary: string; occurred_on: string } | null;
+  updated_at: string;
+};
+
 /** GET /api/v1/evaluation */
 export type EvaluationData = { latest: EvalRun | null; history: EvalRun[]; fact_reports: FactReportCounts };

@@ -1,9 +1,10 @@
 import { toast } from "sonner";
 import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
 import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
-import { Building2, ChartColumn, Eye, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
+import { Building2, ChartColumn, LayoutDashboard, Eye, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
+import { Dashboard } from "./Dashboard";
 import { Drafts } from "./Drafts";
 import { Evaluation } from "./Evaluation";
 import { Icps } from "./Icps";
@@ -134,9 +135,10 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
   );
 }
 
-type Section = "profile" | "icps" | "searches" | "companies" | "watchlists" | "drafts" | "evaluation" | "settings";
+type Section = "dashboard" | "profile" | "icps" | "searches" | "companies" | "watchlists" | "drafts" | "evaluation" | "settings";
 
 const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "icps", label: "ICPs", icon: Target },
   { id: "searches", label: "Search", icon: Search },
@@ -147,36 +149,41 @@ const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
+// Pages that hold in-progress work (a researched Company, a typed domain, a half-edited form, a
+// running Search) stay mounted once visited, hidden while another tab is showing. The other pages
+// are lists of saved data; they remount and reload when shown, so they are never stale.
+const KEEP_ALIVE: ReadonlySet<Section> = new Set(["profile", "icps", "searches", "companies", "watchlists"]);
+
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
   // Digest emails link to /?company=<id>: open that Company.
   const linked = Number(new URLSearchParams(window.location.search).get("company"));
   // HubSpot's OAuth redirect lands on /?hubspot=...: show Settings, where the result is reported.
   const backFromHubSpot = new URLSearchParams(window.location.search).has("hubspot");
   const [section, setSection] = useState<Section>(
-    linked > 0 ? "companies" : backFromHubSpot ? "settings" : "profile",
+    linked > 0 ? "companies" : backFromHubSpot ? "settings" : "dashboard",
   );
+  const [visited, setVisited] = useState<ReadonlySet<Section>>(() => new Set([section]));
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>(linked > 0 ? linked : undefined);
+  // Bumped on every open, so opening the same Company again still reloads it.
+  const [openRequest, setOpenRequest] = useState(0);
+
+  const go = (next: Section) => {
+    setSection(next);
+    setVisited((v) => (v.has(next) ? v : new Set(v).add(next)));
+  };
+  const openCompany = (id: number) => {
+    setOpenCompanyId(id);
+    setOpenRequest((n) => n + 1);
+    go("companies");
+  };
 
   const pages: Record<Section, ReactNode> = {
+    dashboard: <Dashboard onOpenCompany={openCompany} />,
     profile: <Profile />,
     icps: <Icps />,
-    searches: (
-      <Searches
-        onOpenCompany={(id) => {
-          setOpenCompanyId(id);
-          setSection("companies");
-        }}
-      />
-    ),
-    companies: <Companies openId={openCompanyId} />,
-    watchlists: (
-      <Watchlists
-        onOpenCompany={(id) => {
-          setOpenCompanyId(id);
-          setSection("companies");
-        }}
-      />
-    ),
+    searches: <Searches onOpenCompany={openCompany} />,
+    companies: <Companies openId={openCompanyId} openRequest={openRequest} />,
+    watchlists: <Watchlists onOpenCompany={openCompany} />,
     drafts: <Drafts />,
     evaluation: <Evaluation />,
     settings: <Settings />,
@@ -212,7 +219,7 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
               key={id}
               variant="ghost"
               aria-current={section === id ? "page" : undefined}
-              onClick={() => setSection(id)}
+              onClick={() => go(id)}
               className={`h-auto justify-start gap-2.5 rounded-[2px] border-transparent border-l-2 px-3 py-2 ${
                 section === id
                   ? "border-l-accent bg-paper-hi font-medium text-ink"
@@ -234,7 +241,19 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         </div>
       </aside>
       <main className="min-w-0 flex-1 bg-paper px-10 py-8">
-        <div className="max-w-3xl">{pages[section]}</div>
+        <div className="max-w-3xl">
+          {NAV.map(({ id }) =>
+            KEEP_ALIVE.has(id) ? (
+              visited.has(id) && (
+                <div key={id} hidden={id !== section}>
+                  {pages[id]}
+                </div>
+              )
+            ) : (
+              id === section && <div key={id}>{pages[id]}</div>
+            ),
+          )}
+        </div>
       </main>
     </div>
   );

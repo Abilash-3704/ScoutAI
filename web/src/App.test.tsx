@@ -128,21 +128,59 @@ test("the home page includes the ICP section", async () => {
   expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
 });
 
-test("the sidebar switches between Profile and ICPs", async () => {
+test("the app lands on the Dashboard, and the sidebar switches between Dashboard, Profile and ICPs", async () => {
   stubApi({
     "GET /api/v1/auth/session": () => ({ status: 200, body: { id: 1, email: "a@b.co" } }),
     "GET /api/v1/health": health,
+    "GET /api/v1/accounts": () => ({ status: 200, body: [] }),
+    "GET /api/v1/drafts": () => ({ status: 200, body: [] }),
     "GET /api/v1/profile": () => ({ status: 200, body: {} }),
     "GET /api/v1/icps": () => ({ status: 200, body: [] }),
   });
   render(<App />);
+  expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Dashboard" }).getAttribute("aria-current")).toBe("page");
+  fireEvent.click(screen.getByRole("button", { name: "Profile" }));
   expect(await screen.findByRole("heading", { name: "Seller profile" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Profile" }).getAttribute("aria-current")).toBe("page");
   fireEvent.click(screen.getByRole("button", { name: "ICPs" }));
   expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Seller profile" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Profile" }));
   expect(await screen.findByRole("heading", { name: "Seller profile" })).toBeTruthy();
+});
+
+test("a researched Company and the typed domain survive switching tabs", async () => {
+  stubApi({
+    "GET /api/v1/auth/session": () => ({ status: 200, body: { id: 1, email: "a@b.co" } }),
+    "GET /api/v1/health": health,
+    "GET /api/v1/accounts": () => ({ status: 200, body: [] }),
+    "GET /api/v1/drafts": () => ({ status: 200, body: [] }),
+    "GET /api/v1/icps": () => ({ status: 200, body: [] }),
+    "POST /api/v1/companies": () => ({
+      status: 200,
+      body: {
+        id: 5, domain: "acme.example", name: "Acme Robotics", low_data: false, facts: [], signals: [],
+        open_roles: [], tech_stack: [], unverified_count: 0, suggested_contacts: [], latest_match: null,
+      },
+    }),
+    "GET /api/v1/accounts/5": () => ({
+      status: 200,
+      body: { company_id: 5, status: "new", notes: "", dismissal_reason: null, dismissal_note: null, activity: [] },
+    }),
+    "GET /api/v1/companies/5/drafts": () => ({ status: 200, body: [] }),
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Companies" }));
+  fireEvent.change(screen.getByLabelText("Company domain"), { target: { value: "acme.example" } });
+  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  await screen.findByText("Acme Robotics");
+
+  fireEvent.click(screen.getByRole("button", { name: "ICPs" }));
+  expect(await screen.findByRole("heading", { name: "Ideal customer profiles" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Companies" }));
+
+  expect(screen.getByText("Acme Robotics")).toBeTruthy();
+  expect((screen.getByLabelText("Company domain") as HTMLInputElement).value).toBe("acme.example");
 });
 
 test("a session that expires mid-use sends the user back to login", async () => {

@@ -172,7 +172,7 @@ function TechRow({ tech }: { tech: Tech }) {
   );
 }
 
-export function Companies({ openId }: { openId?: number }) {
+export function Companies({ openId, openRequest }: { openId?: number; openRequest?: number }) {
   const [domain, setDomain] = useState("");
   const [company, setCompany] = useState<Company | null>(null);
   const [showUnverified, setShowUnverified] = useState(false);
@@ -215,7 +215,7 @@ export function Companies({ openId }: { openId?: number }) {
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId]);
+  }, [openId, openRequest]);
 
   async function digDeeper() {
     if (!company) return;
