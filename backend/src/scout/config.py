@@ -100,3 +100,12 @@ class Settings(BaseSettings):
     smtp_from: str = "Scout <scout@localhost>"
     # Where the web app is served; digest emails link to Accounts here.
     public_url: str = "http://localhost:3000"
+    # Encrypts stored integration tokens (a Fernet key; see scout.vault). Unset = integrations
+    # cannot be connected.
+    secret_key: str | None = None
+    # HubSpot OAuth app (Settings -> Integrations). Unset = connecting says what to configure.
+    # The app's redirect URL must be `<public_url>/api/v1/integrations/hubspot/callback`
+    # unless SCOUT_HUBSPOT_REDIRECT_URI says otherwise.
+    hubspot_client_id: str | None = None
+    hubspot_client_secret: str | None = None
+    hubspot_redirect_uri: str | None = None

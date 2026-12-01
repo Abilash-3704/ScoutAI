@@ -10,6 +10,7 @@ from scout.deps import Dependencies
 from scout.feeds import HttpFeedReader
 from scout.fetching import PoliteFetcher
 from scout.github import HttpGitHub
+from scout.hubspot import HttpHubSpot
 from scout.jobboards import HttpJobBoard
 from scout.jobs import JobQueue
 from scout.llm import build_llm
@@ -41,7 +42,9 @@ def build_dependencies(settings: Settings, queue: JobQueue) -> Dependencies:
             delay_seconds=settings.fetch_delay_seconds,
         ),
         llm=build_llm(settings.anthropic_api_key),
-        crm=NotConfigured("CrmConnector"),
+        crm=HttpHubSpot(
+            httpx.AsyncClient(timeout=15), settings.hubspot_client_id, settings.hubspot_client_secret
+        ),
         clock=SystemClock(),
         queue=queue,
         jobboards=HttpJobBoard(httpx.AsyncClient(timeout=15)),
