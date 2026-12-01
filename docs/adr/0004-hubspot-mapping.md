@@ -1,6 +1,6 @@
 # How Scout maps onto HubSpot
 
-Decided at the start of the HubSpot tickets (M6). Only the connection is built so far (T24); the rest is what the sync, exclusion and note tickets build to.
+Decided at the start of the HubSpot tickets (M6). Connection is T24; sync on Approval and CRM Exclusions are T25 (`scout.crm_sync`): one `crm_syncs` row per approved Draft version records the CRM ids already obtained, so a retry resumes rather than repeats, and failures stay on the row (visible and retryable in Settings) without affecting the Approval.
 
 - **Company identity**: a Scout Company matches a HubSpot company by its `domain` property, compared in normalized form (lower-case, no scheme, no `www.`). Sync is find-or-create on that value, so repeated Approvals never create duplicates.
 - **Contact role**: Scout rarely knows a person's email, and HubSpot de-duplicates contacts by email. So the suggested role (name and title) goes into the note body, not into a HubSpot Contact record. No Contacts are created.

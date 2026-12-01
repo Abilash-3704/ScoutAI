@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.accounts import exclusions_for
+from scout.crm_sync import crm_domains
 from scout.auth import current_user
 from scout.companies import Company, normalize_domain, research_company
 from scout.db import Base, User
@@ -273,9 +274,10 @@ async def _discover(app, queries: list[str], count: int, user_id: int) -> list[s
 
 
 async def _without_exclusions(app, user_id: int, domains: list[str]) -> list[str]:
-    """`domains` minus this user's Exclusions (silently)."""
+    """`domains` minus this user's Exclusions, including their CRM's Companies (silently)."""
     async with app.state.db() as db:
         excluded = await exclusions_for(db, user_id, domains)
+    excluded |= await crm_domains(app, user_id)
     return [d for d in domains if d not in excluded]
 
 

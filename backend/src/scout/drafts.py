@@ -30,6 +30,7 @@ from scout.accounts import (
 from scout.searches import Match, _own_search
 from scout.auth import current_user
 from scout.companies import Company
+from scout.crm_sync import request_sync
 from scout.db import Base, SellerProfile, User
 from scout.facts import Fact, displayable_filters, fact_json
 from scout.llm import LlmError, LlmNotConfigured
@@ -791,7 +792,9 @@ async def approve_draft(
         account = await _account(db, user, company_id)
         draft = await _decidable(db, account, draft_id, body.version)
         await _approve(db, user, account, draft, now)
+        draft_pk = draft.id
         await _commit_decision(db)
+        await request_sync(request.app, user.id, [(company_id, draft_pk)])
         return await _draft_json(db, draft, company_id)
 
 
@@ -1082,10 +1085,13 @@ async def approve_sequence(
             raise HTTPException(
                 status_code=422, detail="Name the version of every Draft in the Sequence"
             )
+        approved_pks = []
         for step in steps:
             draft = await _decidable(db, account, step["id"], body.versions[step["id"]])
             await _approve(db, user, account, draft, now, f"sequence {sequence_id}")
+            approved_pks.append((company_id, draft.id))
         await _commit_decision(db)
+        await request_sync(request.app, user.id, approved_pks)
         return await _sequence_json(db, account, sequence_id, company_id)
 
 
@@ -1132,6 +1138,7 @@ async def bulk_approve(body: BulkApproveIn, request: Request, user: User = Depen
     now = request.app.state.deps.clock.now()
     approved: list[dict] = []
     skipped: list[dict] = []
+    approved_pks: list[tuple[int, int]] = []
     async with request.app.state.db() as db:
         for item in body.items:
             try:
@@ -1155,5 +1162,7 @@ async def bulk_approve(body: BulkApproveIn, request: Request, user: User = Depen
                 )
                 continue
             approved.append(await _draft_json(db, draft, item.company_id) | {"draft_id": draft.draft_id})
+            approved_pks.append((item.company_id, draft.id))
         await db.commit()
+    await request_sync(request.app, user.id, approved_pks)
     return {"approved": approved, "skipped": skipped}
