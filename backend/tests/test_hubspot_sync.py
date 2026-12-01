@@ -2,12 +2,20 @@
 (approve, list and retry syncs, run a Search); the HubSpot HTTP adapter is checked against a mock
 transport at the bottom."""
 
+import json
 from datetime import UTC, datetime
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+from test_hubspot_connect import hubspot
 
 from scout.crm import CrmError
 from test_auth import signup
 from test_draft_approval import approve_url
 from test_draft_versions import first_draft
+from test_companies import new_domain
+from test_searches import hit, prepare_company, start as start_search
 from test_hubspot_connect import complete, crm_client, start as start_connect  # noqa: F401
 
 
@@ -145,3 +153,143 @@ async def test_an_expired_access_token_is_refreshed_and_the_new_tokens_stored(cr
     assert fakes.crm.refreshed_with == ["refresh-good-code"]  # no second refresh
     assert fakes.crm.calls_with[-1] == "refreshed-1"
     assert len(await syncs(crm_client, "synced")) == 1
+
+
+# --- CRM Exclusions ------------------------------------------------------------------------
+
+
+async def search_domains(client, fakes, *domains):
+    for d in domains:
+        prepare_company(fakes, d)
+    response = await start_search(client, fakes, ["q"], {"q": [hit(d) for d in domains]})
+    assert response.status_code == 201, response.text
+    return [m["domain"] for m in response.json()["matches"]]
+
+
+async def test_companies_already_in_the_crm_are_kept_out_of_discovery(crm_client, fakes):
+    await signup(crm_client)
+    await connect(crm_client)
+    known, fresh = new_domain(), new_domain()
+    fakes.crm.existing_domains = {known.upper(), "https://www." + known + "/"}
+
+    assert await search_domains(crm_client, fakes, known, fresh) == [fresh]
+
+
+async def test_crm_companies_are_not_excluded_without_a_connection(crm_client, fakes):
+    await signup(crm_client)
+    known = new_domain()
+    fakes.crm.existing_domains = {known}
+
+    assert await search_domains(crm_client, fakes, known) == [known]
+    assert fakes.crm.calls_with == []
+
+
+async def test_an_unreadable_crm_does_not_fail_discovery(crm_client, fakes):
+    await signup(crm_client)
+    await connect(crm_client)
+    domain = new_domain()
+    fakes.crm.fail = True
+
+    assert await search_domains(crm_client, fakes, domain) == [domain]
+
+
+# --- the real adapter, against a mock HubSpot ----------------------------------------------
+
+
+class MockHubSpot:
+    """Just enough of HubSpot's companies, notes and token endpoints to see what we send."""
+
+    def __init__(self, companies=None):
+        self.companies = companies or {}  # id -> domain
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        body = json.loads(request.content) if request.content and request.content[:1] == b"{" else {}
+        path = request.url.path
+        if path == "/oauth/v1/token":
+            return httpx.Response(
+                200, json={"access_token": "new-a", "refresh_token": "new-r", "expires_in": 1800}
+            )
+        assert request.headers["authorization"] == "Bearer tok"
+        if path == "/crm/v3/objects/companies/search":
+            wanted = [f for g in body["filterGroups"] for f in g["filters"]]
+            rows = [
+                {"id": i, "properties": {"domain": d}}
+                for i, d in self.companies.items()
+                if not wanted or wanted[0].get("operator") != "EQ" or wanted[0]["value"] == d
+            ]
+            start = int(body.get("after", 0))
+            page = rows[start : start + body["limit"]]
+            out: dict = {"results": page}
+            if start + body["limit"] < len(rows):
+                out["paging"] = {"next": {"after": str(start + body["limit"])}}
+            return httpx.Response(200, json=out)
+        if path == "/crm/v3/objects/companies":
+            new_id = f"c{len(self.companies) + 1}"
+            self.companies[new_id] = body["properties"]["domain"]
+            return httpx.Response(201, json={"id": new_id})
+        if path == "/crm/v3/objects/notes":
+            return httpx.Response(201, json={"id": "n1"})
+        return httpx.Response(404)
+
+
+async def test_the_adapter_finds_an_existing_company_by_domain_before_creating():
+    mock = MockHubSpot({"c9": "acme.example"})
+    adapter = hubspot(mock)
+
+    assert await adapter.find_or_create_company("tok", "acme.example") == "c9"
+    assert await adapter.find_or_create_company("tok", "new.example", "New Inc") == "c2"
+    assert await adapter.find_or_create_company("tok", "new.example") == "c2"
+    created = [r for r in mock.requests if r.url.path == "/crm/v3/objects/companies"]
+    assert [json.loads(r.content)["properties"] for r in created] == [
+        {"domain": "new.example", "name": "New Inc"}
+    ]
+
+
+async def test_the_adapter_adds_a_note_associated_with_the_company():
+    mock = MockHubSpot()
+
+    note_id = await hubspot(mock).add_note("tok", "c9", "Hello\nSources: x")
+
+    assert note_id == "n1"
+    sent = json.loads(mock.requests[-1].content)
+    assert sent["properties"]["hs_note_body"] == "Hello\nSources: x"
+    assert sent["properties"]["hs_timestamp"] == "2026-01-01T00:00:00+00:00"
+    assert sent["associations"][0]["to"] == {"id": "c9"}
+    assert sent["associations"][0]["types"][0]["associationTypeId"] == 190  # note -> company
+
+
+async def test_the_adapter_reads_every_company_domain_across_pages_normalized():
+    mock = MockHubSpot({f"c{i}": f"WWW.Co{i}.example" for i in range(205)})
+
+    domains = await hubspot(mock).company_domains("tok")
+
+    assert len(domains) == 205 and "co204.example" in domains
+
+
+async def test_the_adapter_refreshes_tokens():
+    mock = MockHubSpot()
+
+    tokens = await hubspot(mock).refresh_tokens("old-r")
+
+    form = parse_qs(mock.requests[-1].content.decode())
+    assert form["grant_type"] == ["refresh_token"] and form["refresh_token"] == ["old-r"]
+    assert (tokens.access_token, tokens.refresh_token) == ("new-a", "new-r")
+    assert tokens.expires_at.isoformat() == "2026-01-01T00:30:00+00:00"
+
+
+async def test_the_adapter_turns_hubspot_failures_into_crm_errors():
+    def handler(request):
+        return httpx.Response(401, json={"message": "expired"})
+
+    def down(request):
+        raise httpx.ConnectError("no route")
+
+    for transport in (handler, down):
+        with pytest.raises(CrmError):
+            await hubspot(transport).add_note("tok", "c9", "x")
+        with pytest.raises(CrmError):
+            await hubspot(transport).find_or_create_company("tok", "a.example")
+        with pytest.raises(CrmError):
+            await hubspot(transport).company_domains("tok")
