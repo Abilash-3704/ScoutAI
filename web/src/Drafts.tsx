@@ -8,7 +8,8 @@ import type { Draft } from "./DraftPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PageHeader } from "./ui";
+import { stagger } from "./motion";
+import { ListSkeleton, PageHeader } from "./ui";
 
 const FILTERS = [
   { value: "pending", label: "Pending" },
@@ -94,13 +95,13 @@ export function Drafts() {
         </div>
       )}
       {drafts === null ? (
-        <p className="text-sm text-ink-soft">Loading…</p>
+        <ListSkeleton rows={3} />
       ) : drafts.length === 0 ? (
         <p className="text-sm text-ink-soft">No {status} drafts.</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {drafts.map((d) => (
-            <li key={d.id}>
+          {drafts.map((d, i) => (
+            <li key={d.id} className="rise" style={stagger(i)}>
               <Card className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{d.company_name}</span>

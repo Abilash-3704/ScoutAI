@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { AccountRow } from "./api";
-import { Field, PageHeader } from "./ui";
+import { stagger, useCountUp } from "./motion";
+import { Field, ListSkeleton, PageHeader, ScoreBar, Skeleton } from "./ui";
 
 const STATUSES = ["new", "reviewing", "approved", "contacted", "dismissed"] as const;
 const NOTE_PREVIEW = 120;
@@ -20,10 +21,11 @@ function matches(row: AccountRow, text: string) {
   return !needle || [row.name, row.domain, row.notes].some((v) => v.toLowerCase().includes(needle));
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+function Stat({ label, value, index }: { label: string; value: number; index: number }) {
+  const shown = useCountUp(value);
   return (
-    <Card className="gap-1 px-4 py-3">
-      <span className="font-display text-3xl leading-none">{value}</span>
+    <Card className="rise gap-1 px-4 py-3" style={stagger(index)}>
+      <span className="font-display text-3xl leading-none tabular-nums">{shown}</span>
       <span className="text-sm text-ink-soft">{label}</span>
     </Card>
   );
@@ -57,7 +59,15 @@ export function Dashboard({ onOpenCompany }: { onOpenCompany?: (companyId: numbe
     <div>
       <PageHeader title="Dashboard" />
       {rows === null ? (
-        <p className="text-ink-soft">Loading…</p>
+        <div role="status">
+          <span className="visually-hidden">Loading…</span>
+          <div aria-hidden="true" className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="rise h-[74px]" />
+            ))}
+          </div>
+          <ListSkeleton rows={5} />
+        </div>
       ) : rows.length === 0 ? (
         <p className="text-ink-soft">
           No companies researched yet. Research one in Companies, or run a Search, and it will show up here.
@@ -65,10 +75,10 @@ export function Dashboard({ onOpenCompany }: { onOpenCompany?: (companyId: numbe
       ) : (
         <>
           <section aria-label="Summary" className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Companies researched" value={rows.length} />
-            <Stat label="Notes saved" value={rows.filter((r) => r.notes.trim()).length} />
-            <Stat label="Signals found" value={rows.reduce((n, r) => n + r.signal_count, 0)} />
-            {draftsWaiting !== null && <Stat label="Drafts waiting" value={draftsWaiting} />}
+            <Stat index={0} label="Companies researched" value={rows.length} />
+            <Stat index={1} label="Notes saved" value={rows.filter((r) => r.notes.trim()).length} />
+            <Stat index={2} label="Signals found" value={rows.reduce((n, r) => n + r.signal_count, 0)} />
+            {draftsWaiting !== null && <Stat index={3} label="Drafts waiting" value={draftsWaiting} />}
           </section>
           <div className="mb-4 flex flex-wrap items-end gap-3">
             <Field label="Search companies" className="min-w-56 flex-1">
@@ -99,8 +109,8 @@ export function Dashboard({ onOpenCompany }: { onOpenCompany?: (companyId: numbe
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => (
-                  <tr key={r.company_id} className="border-b border-line align-top">
+                {shown.map((r, i) => (
+                  <tr key={r.company_id} className="rise row-hover border-b border-line align-top" style={stagger(i)}>
                     <td className="py-3 pr-3">
                       <Button
                         variant="ghost"
@@ -116,7 +126,16 @@ export function Dashboard({ onOpenCompany }: { onOpenCompany?: (companyId: numbe
                     <td className="py-3 pr-3">
                       <Badge variant="secondary">{r.status}</Badge>
                     </td>
-                    <td className="py-3 pr-3">{r.latest_match ? r.latest_match.score : "–"}</td>
+                    <td className="py-3 pr-3">
+                      {r.latest_match ? (
+                        <>
+                          <span>{r.latest_match.score}</span>
+                          <ScoreBar value={r.latest_match.score} index={i} className="mt-1 w-14" />
+                        </>
+                      ) : (
+                        "–"
+                      )}
+                    </td>
                     <td className="py-3 pr-3">
                       {r.signal_count > 0 && r.hottest_signal ? (
                         <>

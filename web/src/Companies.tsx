@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Field, PageHeader } from "./ui";
+import { stagger } from "./motion";
+import { Field, PageHeader, ScoreBar } from "./ui";
 
 import type { Company, Fact, OpenRole, Signal, Tech } from "./api";
 
@@ -70,9 +71,9 @@ function ReportButton({ factId, label }: { factId: number; label: string }) {
   );
 }
 
-function FactRow({ fact }: { fact: Fact }) {
+function FactRow({ fact, index }: { fact: Fact; index: number }) {
   return (
-    <li className="border-b border-line py-3 last:border-b-0">
+    <li style={stagger(index)} className="rise border-b border-line py-3 last:border-b-0">
       <div className="flex items-center gap-2">
         <span className="text-sm text-ink-soft">
           {KIND_LABELS[fact.kind] ?? fact.kind}
@@ -109,9 +110,9 @@ function SourceLink({ url }: { url: string }) {
   );
 }
 
-function SignalRow({ signal }: { signal: Signal }) {
+function SignalRow({ signal, index }: { signal: Signal; index: number }) {
   return (
-    <li className="border-b border-line py-3 last:border-b-0">
+    <li style={stagger(index)} className="rise border-b border-line py-3 last:border-b-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-ink-soft">{signal.occurred_on}</span>
         <span className="text-sm text-ink-soft">
@@ -258,7 +259,7 @@ export function Companies({ openId, openRequest }: { openId?: number; openReques
       </form>
       {company && (
         <div className="flex flex-col gap-6">
-          <div className="flex items-center gap-3">
+          <div className="rise flex items-center gap-3">
             <h2 className="text-xl">{company.name ?? company.domain}</h2>
             <span className="text-sm text-ink-soft">{company.domain}</span>
             {company.low_data && <Badge variant="secondary">low data</Badge>}
@@ -267,7 +268,7 @@ export function Companies({ openId, openRequest }: { openId?: number; openReques
             </Button>
           </div>
           {company.latest_match && (
-            <Card>
+            <Card className="rise" style={stagger(1)}>
               <h3 className="mb-1 text-xl">Most recent match</h3>
               <p className="text-sm text-ink-soft">
                 From the search "{company.latest_match.query}"
@@ -278,12 +279,13 @@ export function Companies({ openId, openRequest }: { openId?: number; openReques
                 <span className="ml-3 text-ink-soft">Fit {company.latest_match.fit_score}</span>
 <span className="ml-3 text-ink-soft">Timing {company.latest_match.timing_score}</span>
               </p>
-              <p className="mt-1 text-sm text-ink-soft">{company.latest_match.explanation}</p>
+              <ScoreBar value={company.latest_match.score} className="mt-3" />
+              <p className="mt-2 text-sm text-ink-soft">{company.latest_match.explanation}</p>
             </Card>
           )}
           <AccountPanel companyId={company.id} />
           <DraftPanel key={company.id} companyId={company.id} />
-          <Card>
+          <Card className="rise" style={stagger(3)}>
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-xl">Profile</h3>
               <Label className="gap-2 font-normal text-ink-soft">
@@ -295,20 +297,20 @@ export function Companies({ openId, openRequest }: { openId?: number; openReques
               <p className="text-sm text-ink-soft">No verified facts yet.</p>
             ) : (
               <ul>
-                {company.facts.map((f) => (
-                  <FactRow key={f.id} fact={f} />
+                {company.facts.map((f, i) => (
+                  <FactRow key={f.id} fact={f} index={i} />
                 ))}
               </ul>
             )}
           </Card>
-          <Card>
+          <Card className="rise" style={stagger(4)}>
             <h3 className="mb-2 text-xl">Signals</h3>
             {company.signals.length === 0 ? (
               <p className="text-sm text-ink-soft">No verified signals yet.</p>
             ) : (
               <ul>
-                {company.signals.map((s) => (
-                  <SignalRow key={s.id} signal={s} />
+                {company.signals.map((s, i) => (
+                  <SignalRow key={s.id} signal={s} index={i} />
                 ))}
               </ul>
             )}

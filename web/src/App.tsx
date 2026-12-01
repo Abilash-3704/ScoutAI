@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { ERROR_TOAST, Toaster } from "@/components/ui/sonner";
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Building2, ChartColumn, LayoutDashboard, Eye, FileText, LogOut, Search, Settings as SettingsIcon, Target, UserRound } from "lucide-react";
 
 import { Companies } from "./Companies";
@@ -17,7 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field } from "./ui";
+import { stagger } from "./motion";
+import { Field, ScoreBar } from "./ui";
 
 type User = { id: number; email: string };
 
@@ -35,7 +36,8 @@ function AppPreview() {
   return (
     <div
       aria-hidden="true"
-      className="crop ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-[3px] bg-surface shadow-[var(--shadow-sheet)]"
+      style={stagger(2)}
+      className="crop rise ml-auto flex h-[420px] w-full max-w-xl overflow-hidden rounded-[3px] bg-surface shadow-[var(--shadow-sheet)]"
     >
       <div className="w-40 shrink-0 border-r border-line p-4 text-sm">
         <div className="mb-5 font-display text-lg">ScoutAI</div>
@@ -49,12 +51,10 @@ function AppPreview() {
       <div className="flex-1 bg-surface p-5">
         <div className="mb-4 font-display text-xl">Ideal customer profiles</div>
         <div className="set flex flex-col">
-          {rows.map((r) => (
-            <div key={r.name} className="py-3 text-sm">
+          {rows.map((r, i) => (
+            <div key={r.name} className="rise py-3 text-sm" style={stagger(i + 3)}>
               <div className="mb-2 font-medium">{r.name}</div>
-              <div className="mb-2 flex h-1.5 overflow-hidden rounded-[1px] bg-warm-deep">
-                <div className="bg-ink" style={{ width: `${r.fit}%` }} />
-              </div>
+              <ScoreBar value={r.fit} index={i + 4} className="mb-2 h-1.5" />
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary">fit {r.fit}</Badge>
                 <Badge variant="secondary">timing {r.timing}</Badge>
@@ -95,11 +95,11 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
     <main className="grid min-h-screen md:grid-cols-2">
       <div className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-10 text-center">
+          <div className="rise mb-10 text-center">
             <Wordmark />
           </div>
-          <h1 className="mb-8 text-center text-5xl">{label}</h1>
-          <form onSubmit={submit} className="flex flex-col gap-4">
+          <h1 className="rise mb-8 text-center text-5xl" style={stagger(1)}>{label}</h1>
+          <form onSubmit={submit} className="rise flex flex-col gap-4" style={stagger(2)}>
             <Field label="Email">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
@@ -116,7 +116,8 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
           </form>
           <Button
             variant="outline"
-            className="mt-3 h-12 w-full"
+            className="rise mt-3 h-12 w-full"
+            style={stagger(3)}
             onClick={() => setMode(mode === "login" ? "signup" : "login")}
           >
             {mode === "login" ? "Sign up instead" : "Back to login"}
@@ -126,7 +127,7 @@ function Login({ onAuthenticated }: { onAuthenticated: (user: User) => void }) {
       <div className="proof-solid hidden items-center overflow-hidden border-l border-line md:flex">
         <div className="w-full pl-12">
           <AppPreview />
-          <p className="mt-10 max-w-md font-display text-2xl leading-tight tracking-[var(--tracking-display)]">
+          <p style={stagger(5)} className="rise mt-10 max-w-md font-display text-2xl leading-tight tracking-[var(--tracking-display)]">
             Find companies that match your ideal customer, with outreach that only uses facts it can prove.
           </p>
         </div>
@@ -166,6 +167,14 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>(linked > 0 ? linked : undefined);
   // Bumped on every open, so opening the same Company again still reloads it.
   const [openRequest, setOpenRequest] = useState(0);
+
+  // The active-nav indicator slides to the current item (transform only). jsdom has no layout, so it measures 0 there.
+  const navRef = useRef<HTMLElement>(null);
+  const [indicator, setIndicator] = useState<{ y: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active) setIndicator({ y: active.offsetTop, h: active.offsetHeight });
+  }, [section]);
 
   const go = (next: Section) => {
     setSection(next);
@@ -213,16 +222,24 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
         <div className="relative mb-6 px-3">
           <Wordmark />
         </div>
-        <nav aria-label="Main" className="relative flex flex-col gap-0.5">
+        <nav ref={navRef} aria-label="Main" className="relative flex flex-col gap-0.5">
+          {indicator && (
+            <div
+              aria-hidden="true"
+              className="nav-ind"
+              data-ready={indicator.h > 0 ? true : undefined}
+              style={{ height: indicator.h, transform: `translateY(${indicator.y}px)` }}
+            />
+          )}
           {NAV.map(({ id, label, icon: Icon }) => (
             <Button
               key={id}
               variant="ghost"
               aria-current={section === id ? "page" : undefined}
               onClick={() => go(id)}
-              className={`h-auto justify-start gap-2.5 rounded-[2px] border-transparent border-l-2 px-3 py-2 ${
+              className={`relative h-auto justify-start gap-2.5 rounded-[2px] border-transparent border-l-2 px-3 py-2 ${
                 section === id
-                  ? "border-l-accent bg-paper-hi font-medium text-ink"
+                  ? "bg-transparent font-medium text-ink hover:bg-transparent"
                   : "text-ink-soft hover:bg-paper-hi/70 hover:text-ink"
               }`}
             >
@@ -245,12 +262,14 @@ function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void
           {NAV.map(({ id }) =>
             KEEP_ALIVE.has(id) ? (
               visited.has(id) && (
-                <div key={id} hidden={id !== section}>
+                <div key={id} hidden={id !== section} className="page-in">
                   {pages[id]}
                 </div>
               )
             ) : (
-              id === section && <div key={id}>{pages[id]}</div>
+              id === section && <div key={id} className="page-in">
+                {pages[id]}
+              </div>
             ),
           )}
         </div>
@@ -272,7 +291,15 @@ function AppShell() {
       .catch(() => setUser(null));
   }, []);
 
-  if (user === undefined) return <main className="p-8 text-ink-soft">Loading…</main>;
+  if (user === undefined)
+    return (
+      <main role="status" className="fade-in grid min-h-screen place-items-center">
+        <span className="visually-hidden">Loading…</span>
+        <span aria-hidden="true" className="font-display text-2xl tracking-[var(--tracking-display)] text-ink-soft">
+          ScoutAI
+        </span>
+      </main>
+    );
   if (user === null) return <Login onAuthenticated={setUser} />;
   return <Home user={user} onUnauthorized={loggedOut} />;
 }

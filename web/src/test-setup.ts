@@ -2,7 +2,8 @@
 if (!window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      // Tests run as if the user asked for reduced motion: counts and reveals show their final state at once.
+      matches: query.includes("prefers-reduced-motion"),
       media: query,
       onchange: null,
       addEventListener: () => {},

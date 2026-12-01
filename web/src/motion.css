@@ -1,0 +1,49 @@
+/* Motion for the Studio theme: calm, short, precise. Transform and opacity only, tokens for time and easing.
+ * Nothing waits longer than ~150ms to start or ~250ms to finish, so content is never held back. */
+
+/* Rise: a staggered reveal. Set `--i` (see stagger()) on each item; the delay is capped at six steps. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.rise { animation: rise var(--dur-short) var(--ease-out) backwards; animation-delay: calc(min(var(--i, 0), 6) * 25ms); }
+
+/* A page showing: restarts every time its hidden wrapper is shown again. */
+@keyframes page-in { from { opacity: 0; transform: translateY(4px); } }
+.page-in { animation: page-in var(--dur-short) var(--ease-out) backwards; }
+
+@keyframes fade-in { from { opacity: 0; } }
+.fade-in { animation: fade-in var(--dur-short) var(--ease-out) both; }
+
+/* A score bar filling from the left. */
+@keyframes bar-fill { from { transform: scaleX(0); } }
+.bar { transform-origin: left; animation: bar-fill var(--dur-long) var(--ease-out) backwards; animation-delay: calc(60ms + min(var(--i, 0), 6) * 25ms); }
+
+/* Soft loading: a pale sheen travelling across a paper-toned block. */
+@keyframes sheen { to { transform: translateX(100%); } }
+.skeleton { position: relative; overflow: hidden; background: var(--color-paper-3); border-radius: 2px; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-paper-hi) 75%, transparent), transparent); animation: sheen 1.3s var(--ease-in-out) infinite; }
+
+/* A live dot: the one orange mark that says work is in progress. */
+@keyframes live { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+.live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); animation: live 1.3s var(--ease-in-out) infinite; }
+
+/* Sliding active-nav indicator. Positioned by transform only; it does not slide on first paint. */
+.nav-ind { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; background: var(--color-paper-hi); border-left: 2px solid var(--color-accent); border-radius: 2px; }
+.nav-ind[data-ready] { transition: transform var(--dur-short) var(--ease-out), height var(--dur-short) var(--ease-out); }
+
+/* Expand and collapse without a jump: the row track animates between 0fr and 1fr. */
+.collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.collapse[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.collapse > div { overflow: hidden; min-height: 0; }
+
+/* Table rows answer the pointer. */
+.row-hover { transition: background-color var(--dur-micro) var(--ease-out); }
+.row-hover:hover { background-color: color-mix(in oklab, var(--color-paper-hi) 85%, transparent); }
+
+/* Toasts ease in on the same curve as everything else. */
+[data-sonner-toast] { transition-timing-function: var(--ease-out) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .page-in, .fade-in, .bar { animation: none; }
+  .nav-ind[data-ready], .collapse, .row-hover { transition: none; }
+  .live-dot { animation: none; opacity: 1; }
+  .skeleton::after { animation: none; }
+}

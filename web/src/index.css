@@ -6,6 +6,7 @@
 @import "tw-animate-css";
 @import "./tokens.css";
 @import "./base.css" layer(base);
+@import "./motion.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

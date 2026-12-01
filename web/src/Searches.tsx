@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, PageHeader } from "./ui";
+import { stagger } from "./motion";
+import { Collapse, Field, PageHeader, ScoreBar } from "./ui";
 
 type Match = {
   id: number;
@@ -249,7 +250,10 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
       {search && (
         <div className="flex flex-col gap-4">
           {search.status === "running" && (
-            <p className="text-sm text-ink-soft">Searching and researching…</p>
+            <p className="fade-in flex items-center gap-2 text-sm text-ink-soft">
+              <span aria-hidden="true" className="live-dot" />
+              Searching and researching…
+            </p>
           )}
           {filtersSummary(search.filters) && (
             <p className="text-sm text-ink-soft">Scout understood: {filtersSummary(search.filters)}</p>
@@ -296,8 +300,8 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
             Export CSV
           </a>
           <ul className="flex flex-col gap-3">
-            {search.matches.map((m) => (
-              <li key={m.id}>
+            {search.matches.map((m, i) => (
+              <li key={m.id} className="rise" style={stagger(i)}>
                 <Card>
                   <div className="flex items-center gap-3">
                     {onOpenCompany ? (
@@ -308,7 +312,10 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
                       <span className="font-medium">{m.name ?? m.domain}</span>
                     )}
                     {m.name && <span className="text-sm text-ink-soft">{m.domain}</span>}
-                    <Badge variant="secondary">{STATUS_LABELS[m.status]}</Badge>
+                    <Badge key={m.status} variant="secondary" className="fade-in gap-1.5">
+                      {(m.status === "researching" || m.status === "pending") && <span aria-hidden="true" className="live-dot" />}
+                      {STATUS_LABELS[m.status]}
+                    </Badge>
                     {m.low_data && m.status === "done" && <Badge variant="secondary">low data</Badge>}
                     {m.score !== null && (
                       <span className="ml-auto text-sm">
@@ -318,8 +325,11 @@ export function Searches({ onOpenCompany }: { onOpenCompany?: (companyId: number
                       </span>
                     )}
                   </div>
-                  {m.explanation && <p className="mt-1 text-sm text-ink-soft">{m.explanation}</p>}
-                  {m.error && <p className="mt-1 text-sm text-ink-soft">{m.error}</p>}
+                  {m.score !== null && <ScoreBar value={m.score} className="mt-2" />}
+                  <Collapse open={Boolean(m.explanation || m.error)}>
+                    {m.explanation && <p className="pt-1 text-sm text-ink-soft">{m.explanation}</p>}
+                    {m.error && <p className="pt-1 text-sm text-ink-soft">{m.error}</p>}
+                  </Collapse>
                 </Card>
               </li>
             ))}
