@@ -12,6 +12,7 @@ from arq import cron
 from arq.connections import ArqRedis, RedisSettings, create_pool
 
 from scout.config import Settings
+from scout.crm_sync import sync_to_crm
 from scout.db import Heartbeat, make_engine, make_sessionmaker
 from scout.monitoring import refresh_watchlists_job, watchlist_tick
 from scout.searches import run_search
@@ -23,7 +24,7 @@ async def record_heartbeat(ctx: dict[str, Any], note: str) -> None:
         await session.commit()
 
 
-JOBS = [record_heartbeat, run_search, refresh_watchlists_job]
+JOBS = [record_heartbeat, run_search, refresh_watchlists_job, sync_to_crm]
 
 
 class JobQueue(Protocol):

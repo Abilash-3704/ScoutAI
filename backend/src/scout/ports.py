@@ -97,7 +97,23 @@ class CrmConnector(Protocol):
         """Trade the code from the redirect for tokens. Raises CrmError if refused."""
         ...
 
-    async def find_or_create_company(self, domain: str) -> str: ...
+    async def refresh_tokens(self, refresh_token: str) -> CrmTokens:
+        """New tokens for a refresh token. `account` is empty: the caller keeps the one it has."""
+        ...
+
+    async def find_or_create_company(
+        self, access_token: str, domain: str, name: str | None = None
+    ) -> str:
+        """The CRM id of the Company with this normalized domain, created if absent."""
+        ...
+
+    async def add_note(self, access_token: str, company_id: str, text: str) -> str:
+        """Add a note to the CRM Company; returns the note's CRM id."""
+        ...
+
+    async def company_domains(self, access_token: str) -> set[str]:
+        """Normalized domains of every Company in the CRM."""
+        ...
 
 
 class Mailer(Protocol):

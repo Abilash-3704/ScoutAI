@@ -106,10 +106,16 @@ class FakeLlmClient:
 
 
 class FakeCrmConnector:
-    """A CRM that approves any code except "denied"."""
+    """A CRM that approves any code except "denied". `companies` maps domain -> CRM id; `notes`
+    records every note added; `fail` makes record calls raise CrmError."""
 
     def __init__(self) -> None:
         self.companies: dict[str, str] = {}
+        self.notes: list[dict[str, str]] = []
+        self.existing_domains: set[str] = set()
+        self.fail = False
+        self.refreshed_with: list[str] = []
+        self.calls_with: list[str] = []
 
     def authorize_url(self, state: str, redirect_uri: str) -> str:
         return "https://crm.example/authorize?" + urlencode({"state": state, "redirect_uri": redirect_uri})
@@ -124,8 +130,34 @@ class FakeCrmConnector:
             account="acme-portal.example",
         )
 
-    async def find_or_create_company(self, domain: str) -> str:
+    async def refresh_tokens(self, refresh_token: str) -> CrmTokens:
+        self.refreshed_with.append(refresh_token)
+        return CrmTokens(
+            access_token=f"refreshed-{len(self.refreshed_with)}",
+            refresh_token=f"{refresh_token}+",
+            expires_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
+            account="",
+        )
+
+    def _check(self, access_token: str) -> None:
+        self.calls_with.append(access_token)
+        if self.fail:
+            raise CrmError("HubSpot is unavailable right now.")
+
+    async def find_or_create_company(
+        self, access_token: str, domain: str, name: str | None = None
+    ) -> str:
+        self._check(access_token)
         return self.companies.setdefault(domain, f"crm-{len(self.companies) + 1}")
+
+    async def add_note(self, access_token: str, company_id: str, text: str) -> str:
+        self._check(access_token)
+        self.notes.append({"company_id": company_id, "text": text})
+        return f"note-{len(self.notes)}"
+
+    async def company_domains(self, access_token: str) -> set[str]:
+        self._check(access_token)
+        return set(self.existing_domains) | set(self.companies)
 
 
 class FakeMailer:

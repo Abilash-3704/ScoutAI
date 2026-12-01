@@ -19,6 +19,7 @@ from scout.deps import Dependencies
 from scout.mcp_server import mount_mcp
 from scout.jobs import ArqJobQueue, InlineJobQueue
 from scout.integrations import router as integrations_router
+from scout.crm_sync import router as crm_sync_router
 from scout.profile import router as profile_router
 from scout.searches import router as searches_router
 from scout.watchlist_routes import router as watchlists_router
@@ -64,6 +65,7 @@ def create_app(settings: Settings, deps: Dependencies) -> FastAPI:
     app.include_router(watchlists_router)
     app.include_router(tokens_router)
     app.include_router(integrations_router)
+    app.include_router(crm_sync_router)
 
     @app.get("/api/v1/health")
     async def health(request: Request):
