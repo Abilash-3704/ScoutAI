@@ -10,10 +10,11 @@ docs/adr/0004-hubspot-mapping.md. Users without a connection are not touched at 
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
+from enum import StrEnum
+from typing import Any, NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, select, update
 from sqlalchemy.orm import Mapped, mapped_column
 
 from scout.auth import current_user
@@ -21,14 +22,28 @@ from scout.companies import Company, normalize_domain
 from scout.crm import CrmError
 from scout.db import Base, User
 from scout.facts import Fact
-from scout.integrations import HUBSPOT, Integration
+from scout.integrations import HUBSPOT, Integration, StoredTokens, hubspot_integration
 from scout.vault import SecretKeyMissing, Vault
 
 log = logging.getLogger(__name__)
 
-PENDING, SYNCED, FAILED = "pending", "synced", "failed"
+
+
+class SyncStatus(StrEnum):
+    PENDING = "pending"  # queued, not yet attempted
+    RUNNING = "running"  # a worker (or a retry) is sending it right now
+    SYNCED = "synced"
+    FAILED = "failed"
+
+
 REFRESH_MARGIN = timedelta(minutes=2)
+STALE_RUNNING = timedelta(minutes=10)  # a RUNNING row this old belongs to a worker that died
 JOB = "sync_to_crm"
+
+
+class ApprovedDraft(NamedTuple):
+    company_id: int
+    draft_pk: int  # drafts.id of the approved version
 
 
 class CrmSync(Base):
@@ -40,7 +55,7 @@ class CrmSync(Base):
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
     draft_pk: Mapped[int] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"))
     provider: Mapped[str] = mapped_column(String(30), default=HUBSPOT)
-    status: Mapped[str] = mapped_column(String(20), default=PENDING)
+    status: Mapped[str] = mapped_column(String(20), default=SyncStatus.PENDING)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     crm_company_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -48,41 +63,40 @@ class CrmSync(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-async def _integration(db, user_id: int) -> Integration | None:
-    return await db.scalar(
-        select(Integration).where(Integration.user_id == user_id, Integration.provider == HUBSPOT)
-    )
-
-
 async def _access_token(app, db, integration: Integration) -> str:
     """A usable access token, refreshing (and storing the new tokens) when it is about to expire."""
     vault = Vault(app.state.settings.secret_key)
-    tokens = vault.open(integration.encrypted_tokens)
+    tokens = StoredTokens.open(vault, integration.encrypted_tokens)
     if tokens is None:
         raise CrmError("The stored HubSpot connection cannot be read. Reconnect HubSpot.")
     now = app.state.deps.clock.now()
-    if datetime.fromisoformat(tokens["expires_at"]) - REFRESH_MARGIN <= now:
-        fresh = await app.state.deps.crm.refresh_tokens(tokens["refresh_token"])
-        tokens = {
-            "access_token": fresh.access_token,
-            "refresh_token": fresh.refresh_token,
-            "expires_at": fresh.expires_at.isoformat(),
-        }
-        integration.encrypted_tokens = vault.seal(tokens)
+    if tokens.expires_at - REFRESH_MARGIN <= now:
+        tokens = StoredTokens.from_crm(await app.state.deps.crm.refresh_tokens(tokens.refresh_token))
+        integration.encrypted_tokens = tokens.seal(vault)
         await db.commit()
-    return tokens["access_token"]
+    return tokens.access_token
 
 
-async def request_sync(app, user_id: int, draft_pks: list[tuple[int, int]]) -> None:
-    """Called after Approval is committed, with (company id, drafts.id) of each approved version.
+async def forget_crm_ids(db, user_id: int) -> None:
+    """Called when the user's HubSpot connection ends or moves to another portal: ids a
+    half-done sync got from the old one are meaningless to the new one. Synced rows keep theirs."""
+    await db.execute(
+        update(CrmSync)
+        .where(CrmSync.user_id == user_id, CrmSync.status != SyncStatus.SYNCED)
+        .values(crm_company_id=None, crm_note_id=None)
+    )
+
+
+async def request_sync(app, user_id: int, approved: list[ApprovedDraft]) -> None:
+    """Called after Approval is committed, with each approved version.
     Does nothing unless the user has HubSpot connected. Never raises."""
     try:
         async with app.state.db() as db:
-            if await _integration(db, user_id) is None:
+            if await hubspot_integration(db, user_id) is None:
                 return
             now = app.state.deps.clock.now()
             sync_ids = []
-            for company_id, draft_pk in draft_pks:
+            for company_id, draft_pk in approved:
                 row = await db.scalar(
                     select(CrmSync).where(
                         CrmSync.user_id == user_id,
@@ -123,17 +137,35 @@ async def _note_text(db, draft) -> str:
     return "\n".join(lines)
 
 
-async def _run(app, sync_id: int) -> None:
+async def _claim(app, db, sync_id: int) -> CrmSync | SyncStatus | None:
+    """Take the row for this worker: lock it, and mark it RUNNING so a queued job and a retry
+    cannot both send it. Returns the row, or the status that made us leave it alone (SYNCED, or
+    RUNNING by someone else), or None if it does not exist."""
+    sync = await db.scalar(select(CrmSync).where(CrmSync.id == sync_id).with_for_update())
+    if sync is None:
+        return None
+    now = app.state.deps.clock.now()
+    if sync.status == SyncStatus.SYNCED:
+        return SyncStatus.SYNCED
+    if sync.status == SyncStatus.RUNNING and now - sync.updated_at < STALE_RUNNING:
+        return SyncStatus.RUNNING
+    sync.status, sync.attempts, sync.updated_at = SyncStatus.RUNNING, sync.attempts + 1, now
+    await db.commit()  # releases the lock; RUNNING keeps the others away
+    return sync
+
+
+async def _run(app, sync_id: int) -> SyncStatus | None:
+    """Send one row. Returns None if it ran (see the row for the outcome), else the status that
+    made it skip the row (see `_claim`)."""
     from scout.drafts import Draft  # drafts imports this module
 
     crm = app.state.deps.crm
     async with app.state.db() as db:
-        sync = await db.get(CrmSync, sync_id)
-        if sync is None or sync.status == SYNCED:
-            return
-        sync.attempts += 1
+        sync = await _claim(app, db, sync_id)
+        if not isinstance(sync, CrmSync):
+            return sync
         try:
-            integration = await _integration(db, sync.user_id)
+            integration = await hubspot_integration(db, sync.user_id)
             if integration is None:
                 raise CrmError("HubSpot is not connected. Connect it in Settings, then retry.")
             token = await _access_token(app, db, integration)
@@ -148,14 +180,16 @@ async def _run(app, sync_id: int) -> None:
                 sync.crm_note_id = await crm.add_note(
                     token, sync.crm_company_id, await _note_text(db, draft)
                 )
-            sync.status, sync.error = SYNCED, None
+                await db.commit()  # a crash after this must not add the note a second time
+            sync.status, sync.error = SyncStatus.SYNCED, None
         except (CrmError, SecretKeyMissing) as exc:
-            sync.status, sync.error = FAILED, str(exc)
+            sync.status, sync.error = SyncStatus.FAILED, str(exc)
         except Exception:
             log.exception("CRM sync %s crashed", sync_id)
-            sync.status, sync.error = FAILED, "Something went wrong sending this to HubSpot."
+            sync.status, sync.error = SyncStatus.FAILED, "Something went wrong sending this to HubSpot."
         sync.updated_at = app.state.deps.clock.now()
         await db.commit()
+    return None
 
 
 async def sync_to_crm(ctx: dict[str, Any], sync_id: int) -> None:
@@ -171,7 +205,7 @@ async def crm_domains(app, user_id: int) -> set[str]:
     user has no connection or the CRM cannot be read right now (discovery must not fail for it)."""
     try:
         async with app.state.db() as db:
-            integration = await _integration(db, user_id)
+            integration = await hubspot_integration(db, user_id)
             if integration is None:
                 return set()
             token = await _access_token(app, db, integration)
@@ -201,7 +235,7 @@ def _json(sync: CrmSync, company: Company) -> dict:
 
 
 @router.get("")
-async def list_syncs(request: Request, status: str | None = None, user: User = Depends(current_user)):
+async def list_syncs(request: Request, status: SyncStatus | None = None, user: User = Depends(current_user)):
     """The user's syncs, newest first; `status=failed` is the list that needs attention."""
     query = (
         select(CrmSync, Company)
@@ -209,7 +243,7 @@ async def list_syncs(request: Request, status: str | None = None, user: User = D
         .where(CrmSync.user_id == user.id)
         .order_by(CrmSync.updated_at.desc(), CrmSync.id.desc())
     )
-    if status:
+    if status is not None:
         query = query.where(CrmSync.status == status)
     async with request.app.state.db() as db:
         return [_json(s, c) for s, c in (await db.execute(query)).all()]
@@ -221,7 +255,8 @@ async def retry_sync(sync_id: int, request: Request, user: User = Depends(curren
         sync = await db.get(CrmSync, sync_id)
         if sync is None or sync.user_id != user.id:
             raise HTTPException(status_code=404, detail="That sync does not exist")
-    await _run(request.app, sync_id)
+    if await _run(request.app, sync_id) == SyncStatus.RUNNING:
+        raise HTTPException(status_code=409, detail="This is being sent right now. Check back shortly.")
     async with request.app.state.db() as db:
         sync = await db.get(CrmSync, sync_id)
         return _json(sync, await db.get(Company, sync.company_id))

@@ -90,6 +90,10 @@ _Avoid_: Key, password, session
 A user's connection to an outside service; today only HubSpot. Connected by OAuth in Settings -> Integrations, with its tokens stored encrypted. Optional: disconnecting deletes the tokens and nothing else in Scout depends on it. See ADR 0004 for how Scout maps to HubSpot.
 _Avoid_: Plugin, sync (sync is what Approval does with a connected one)
 
+**CrmSync**:
+The record of sending one approved Draft version to the connected CRM: pending, running, synced or failed, with the error and the CRM ids it already got so a retry resumes instead of repeating. A failed one is shown in Settings -> Integrations and can be retried; a synced one is never sent again. Its CRM ids are forgotten if the HubSpot connection ends or moves to another portal.
+_Avoid_: Export, push
+
 ## Monitoring
 
 **Watchlist**:

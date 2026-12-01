@@ -293,3 +293,96 @@ async def test_the_adapter_turns_hubspot_failures_into_crm_errors():
             await hubspot(transport).find_or_create_company("tok", "a.example")
         with pytest.raises(CrmError):
             await hubspot(transport).company_domains("tok")
+
+
+async def test_a_crash_after_the_note_was_added_does_not_add_it_again_on_retry(crm_client, fakes):
+    company_id, ids, draft = await first_draft(crm_client, fakes)
+    await connect(crm_client)
+    real_clock = crm_client.app.state.deps.clock
+    original = fakes.crm.add_note
+
+    class CrashesOnce:
+        armed = False
+
+        def now(self):
+            if self.armed:
+                self.armed = False
+                raise RuntimeError("the worker died")
+            return real_clock.now()
+
+    clock = CrashesOnce()
+
+    async def note_then_crash(*args):
+        result = await original(*args)
+        clock.armed = True
+        return result
+
+    fakes.crm.add_note = note_then_crash
+    crm_client.app.state.deps.clock = clock
+    await crm_client.post(approve_url(company_id, draft["id"]), json={"version": 1})
+    fakes.crm.add_note = original
+    crm_client.app.state.deps.clock = real_clock
+    [stuck] = await syncs(crm_client)
+    assert stuck["status"] != "synced" and len(fakes.crm.notes) == 1
+    real_clock.set(datetime(2026, 1, 1, 1, tzinfo=UTC))  # long enough that nobody is still working on it
+
+    retried = await crm_client.post(f"/api/v1/integrations/hubspot/syncs/{stuck['id']}/retry")
+
+    assert retried.json()["status"] == "synced"
+    assert len(fakes.crm.notes) == 1
+
+
+async def test_two_retries_at_once_add_the_note_only_once(crm_client, fakes):
+    import asyncio
+
+    company_id, ids, draft = await first_draft(crm_client, fakes)
+    await connect(crm_client)
+    fakes.crm.fail = True
+    await crm_client.post(approve_url(company_id, draft["id"]), json={"version": 1})
+    [failed] = await syncs(crm_client, "failed")
+    fakes.crm.fail = False
+    original = fakes.crm.find_or_create_company
+
+    async def slow(*args):
+        await asyncio.sleep(0.2)
+        return await original(*args)
+
+    fakes.crm.find_or_create_company = slow
+    url = f"/api/v1/integrations/hubspot/syncs/{failed['id']}/retry"
+
+    first, second = await asyncio.gather(crm_client.post(url), crm_client.post(url))
+
+    assert sorted([first.status_code, second.status_code]) == [200, 409]
+    assert len(fakes.crm.notes) == 1
+    assert [s["status"] for s in await syncs(crm_client)] == ["synced"]
+
+
+async def test_a_retry_after_reconnecting_does_not_reuse_ids_from_the_old_connection(crm_client, fakes):
+    company_id, ids, draft = await first_draft(crm_client, fakes)
+    await connect(crm_client)
+    original = fakes.crm.add_note
+
+    async def note_fails(*args):
+        raise CrmError("note refused")
+
+    fakes.crm.add_note = note_fails
+    await crm_client.post(approve_url(company_id, draft["id"]), json={"version": 1})
+    [failed] = await syncs(crm_client, "failed")
+    fakes.crm.add_note = original
+    await crm_client.delete("/api/v1/integrations/hubspot")
+    await connect(crm_client)
+    fakes.crm.companies.clear()  # the new portal has never heard of this Company
+
+    retried = await crm_client.post(f"/api/v1/integrations/hubspot/syncs/{failed['id']}/retry")
+
+    assert retried.json()["status"] == "synced"
+    [(domain, crm_id)] = fakes.crm.companies.items()  # created afresh in the new portal
+    assert fakes.crm.notes[-1]["company_id"] == crm_id
+
+
+async def test_listing_syncs_with_an_unknown_status_is_rejected(crm_client, fakes):
+    await signup(crm_client)
+
+    response = await crm_client.get("/api/v1/integrations/hubspot/syncs", params={"status": "bogus"})
+
+    assert response.status_code == 422
