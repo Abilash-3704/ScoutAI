@@ -84,6 +84,12 @@ _Avoid_: Send, publish
 A personal secret a user creates in Settings so an agent can use Scout over MCP as that user. Shown once, stored only as a hash, revocable. Gives the agent the read tools plus three narrow writes: `draft_email` (saves a pending Draft), `add_to_watchlist` and `export_accounts`. It can never approve a Draft, mark an Account contacted or sync to a CRM.
 _Avoid_: Key, password, session
 
+## CRM
+
+**Integration**:
+A user's connection to an outside service; today only HubSpot. Connected by OAuth in Settings -> Integrations, with its tokens stored encrypted. Optional: disconnecting deletes the tokens and nothing else in Scout depends on it. See ADR 0004 for how Scout maps to HubSpot.
+_Avoid_: Plugin, sync (sync is what Approval does with a connected one)
+
 ## Monitoring
 
 **Watchlist**:

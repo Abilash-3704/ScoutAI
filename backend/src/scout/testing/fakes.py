@@ -3,7 +3,9 @@ the public attributes."""
 
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlencode
 
+from scout.crm import CrmError, CrmTokens
 from scout.fetching import extract_links, html_to_text
 from scout.ports import FeedEntry, FetchedPage, GitHubOrg, JobBoardListing
 
@@ -104,8 +106,23 @@ class FakeLlmClient:
 
 
 class FakeCrmConnector:
+    """A CRM that approves any code except "denied"."""
+
     def __init__(self) -> None:
         self.companies: dict[str, str] = {}
+
+    def authorize_url(self, state: str, redirect_uri: str) -> str:
+        return "https://crm.example/authorize?" + urlencode({"state": state, "redirect_uri": redirect_uri})
+
+    async def exchange_code(self, code: str, redirect_uri: str) -> CrmTokens:
+        if code == "denied":
+            raise CrmError("The CRM rejected the authorisation.")
+        return CrmTokens(
+            access_token=f"access-{code}",
+            refresh_token=f"refresh-{code}",
+            expires_at=datetime(2026, 1, 1, 0, 30, tzinfo=UTC),
+            account="acme-portal.example",
+        )
 
     async def find_or_create_company(self, domain: str) -> str:
         return self.companies.setdefault(domain, f"crm-{len(self.companies) + 1}")

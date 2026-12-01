@@ -39,3 +39,10 @@ Signals over SMTP (`SCOUT_SMTP_HOST`, `SCOUT_SMTP_PORT`, `SCOUT_SMTP_USERNAME`,
 `SCOUT_SMTP_PASSWORD`, `SCOUT_SMTP_STARTTLS`, `SCOUT_SMTP_FROM`; digest links use
 `SCOUT_PUBLIC_URL`). Locally, Mailpit catches the mail: open http://localhost:8025. The
 Watchlists page has a "Refresh now" button that runs the job for your own watchlists at once.
+
+HubSpot (optional): Settings -> Integrations connects a HubSpot account over OAuth. Set
+`SCOUT_SECRET_KEY` (a Fernet key; generate one with
+`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`) to
+encrypt stored tokens, and `SCOUT_HUBSPOT_CLIENT_ID` / `SCOUT_HUBSPOT_CLIENT_SECRET` from a HubSpot
+public app whose redirect URL is `<SCOUT_PUBLIC_URL>/api/v1/integrations/hubspot/callback`.
+Without them everything else works as before.

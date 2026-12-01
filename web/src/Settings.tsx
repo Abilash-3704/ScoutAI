@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ApiTokens } from "./ApiTokens";
+import { Integrations } from "./Integrations";
 import { Field, PageHeader } from "./ui";
 
 type Entry = { id: number; kind: "company" | "domain" | "industry"; value: string };
@@ -91,6 +92,7 @@ export function Settings() {
             </form>
           </Card>
         ))}
+        <Integrations />
         <ApiTokens />
       </div>
     </section>

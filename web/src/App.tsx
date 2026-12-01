@@ -150,7 +150,11 @@ const NAV: { id: Section; label: string; icon: typeof UserRound }[] = [
 function Home({ user, onUnauthorized }: { user: User; onUnauthorized: () => void }) {
   // Digest emails link to /?company=<id>: open that Company.
   const linked = Number(new URLSearchParams(window.location.search).get("company"));
-  const [section, setSection] = useState<Section>(linked > 0 ? "companies" : "profile");
+  // HubSpot's OAuth redirect lands on /?hubspot=...: show Settings, where the result is reported.
+  const backFromHubSpot = new URLSearchParams(window.location.search).has("hubspot");
+  const [section, setSection] = useState<Section>(
+    linked > 0 ? "companies" : backFromHubSpot ? "settings" : "profile",
+  );
   const [openCompanyId, setOpenCompanyId] = useState<number | undefined>(linked > 0 ? linked : undefined);
 
   const pages: Record<Section, ReactNode> = {

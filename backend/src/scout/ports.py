@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NamedTuple, Protocol
 
+from scout.crm import CrmTokens
+
 
 class SearchProvider(Protocol):
     async def search(self, query: str, limit: int) -> list[dict[str, Any]]: ...
@@ -87,6 +89,14 @@ class LlmClient(Protocol):
 
 
 class CrmConnector(Protocol):
+    def authorize_url(self, state: str, redirect_uri: str) -> str:
+        """Where to send the user to approve Scout. Raises CrmNotConfigured without credentials."""
+        ...
+
+    async def exchange_code(self, code: str, redirect_uri: str) -> CrmTokens:
+        """Trade the code from the redirect for tokens. Raises CrmError if refused."""
+        ...
+
     async def find_or_create_company(self, domain: str) -> str: ...
 
 
