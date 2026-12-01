@@ -79,3 +79,25 @@ test("coming back from HubSpot says whether it worked", async () => {
   expect(await screen.findByText("HubSpot was not connected", { exact: false })).toBeTruthy();
   expect(window.location.search).toBe("");
 });
+
+test("failed syncs are listed with the reason and can be retried", async () => {
+  let failed = [{ id: 7, company: "Acme", domain: "acme.example", error: "HubSpot is unavailable right now." }];
+  const requests = stub((r) => {
+    if (r.url === "/api/v1/integrations/hubspot")
+      return { body: { connected: true, account: "acme.example", connected_at: "2026-01-02T00:00:00Z" } };
+    if (r.method === "POST") {
+      failed = [];
+      return { body: { id: 7, status: "synced" } };
+    }
+    return { body: failed };
+  });
+  renderWithToaster(<Integrations navigate={vi.fn()} />);
+
+  expect(await screen.findByText("HubSpot is unavailable right now.", { exact: false })).toBeTruthy();
+  expect(screen.getByText(/^Acme/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  await waitFor(() => expect(screen.queryByText("HubSpot is unavailable right now.", { exact: false })).toBeNull());
+  expect(requests).toContainEqual({ method: "POST", url: "/api/v1/integrations/hubspot/syncs/7/retry" });
+  expect(await screen.findByText("Sent to HubSpot")).toBeTruthy();
+});
